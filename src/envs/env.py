@@ -1,13 +1,23 @@
 import random
+from dataclasses import dataclass
 
 import numpy as np
 from envs.game import GameEnv
+from envs.game import InfoSet
 
 deck = []
 for i in range(3, 15):
     deck.extend([i for _ in range(4)])
 deck.extend([17 for _ in range(4)])
 deck.extend([20, 30])
+
+
+@dataclass
+class Observation:
+    # info set of current game player
+    infoset: InfoSet
+    # winner of the game (None: game not over)
+    winner: str = None
 
 
 class Env:
@@ -42,11 +52,11 @@ class Env:
         self._env.step()
         return self.get_obs()
 
-    def get_obs(self):
-        return {
-            "data": self._env.game_infoset,
-            "winner": self._env.game_over and self._env.winner,
-        }
+    def get_obs(self) -> Observation:
+        return Observation(
+            infoset=self._env.game_infoset,
+            winner=self._env.winner if self._env.game_over else None,
+        )
 
 
 class DummyAgent(object):
@@ -67,16 +77,16 @@ def small_test():
 
     env = Env()
     obs = env.reset()
-    while not obs["winner"]:
-        action = random.choice(obs["data"].legal_actions)
+    while not obs.winner:
+        action = random.choice(obs.infoset.legal_actions)
         next_obs = env.step(action)
         print(
             "".join(
                 [
-                    f"{obs['data'].player_position: <20}",
-                    f"{''.join([EnvCard2RealCard[j] for j in obs['data'].all_handcards[obs['data'].player_position]]): <25}",
+                    f"{obs.infoset.player_position: <20}",
+                    f"{''.join([EnvCard2RealCard[j] for j in obs.infoset.all_handcards[obs.infoset.player_position]]): <25}",
                     f"{''.join([EnvCard2RealCard[j] for j in action]): <10}",
-                    f"{next_obs['winner']}",
+                    f"{next_obs.winner}",
                 ]
             )
         )
