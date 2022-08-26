@@ -105,7 +105,7 @@ def get_move_type(move):
             if len(serial_3) == len(pair) and len(move_dict) == len(serial_3) * 2:
                 return {"type": TYPE_12_SERIAL_3_2, "rank": serial_3[0], "len": len(serial_3)}
 
-        if len(serial_3) == 4:
+        if len(serial_3) in (4, 5, 6):
             if is_continuous_seq(serial_3[1:]):
                 return {"type": TYPE_11_SERIAL_3_1, "rank": serial_3[1], "len": len(serial_3) - 1}
             if is_continuous_seq(serial_3[:-1]):

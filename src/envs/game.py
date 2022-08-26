@@ -288,6 +288,16 @@ class GameEnv(object):
         for m in moves:
             m.sort()
 
+        # remove repeat moves.
+        moves = self.rm_repeat(moves)
+
+        return moves
+
+    @staticmethod
+    def rm_repeat(moves):
+        moves = [tuple(m) for m in moves]
+        moves = [list(m) for m in set(moves)]
+        moves = sorted(moves, key=lambda m: len(m))
         return moves
 
     def reset(self):

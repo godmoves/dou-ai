@@ -157,6 +157,20 @@ class MovesGener(object):
             subcards = select(new_cards, len(s3_set))
 
             for i in subcards:
+
+                # skip invalid subcards
+                counter = collections.Counter(i)
+                max_num = max(counter.values())
+                max_num_card = {k for k, v in counter.items() if v == max_num}
+                serial_start = min(s3)
+                serial_end = max(s3)
+                if (
+                    (20 in i and 30 in i)
+                    or (max_num == 4)
+                    or (max_num == 3 and len(max_num_card & {serial_start - 1, serial_end + 1}))
+                ):
+                    continue
+
                 serial_3_1_moves.append(s3 + i)
 
         return list(k for k, _ in itertools.groupby(serial_3_1_moves))
@@ -188,6 +202,9 @@ class MovesGener(object):
             cards_list = [k for k in self.cards_list if k != fc]
             subcards = select(cards_list, 2)
             for i in subcards:
+                if 20 in i and 30 in i:
+                    continue
+
                 result.append([fc] * 4 + i)
         return list(k for k, _ in itertools.groupby(result))
 
