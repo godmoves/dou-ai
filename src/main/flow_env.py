@@ -3,9 +3,9 @@ from queue import Empty
 from queue import Queue
 from threading import Thread
 
-from configs import config
 from main.main_loop import loop
 from main.replay_buffer import ReplayBuffer
+from utils import flow_utils
 from utils.flow_utils import flow
 
 flow.Environment.__init__ = lambda *args, **kwargs: None
@@ -47,16 +47,14 @@ class FlowEnv(flow.Environment):
             if not self.loop_thread.is_alive():
                 raise self.loop_thread.error
 
+    @flow_utils.counter
     def step(self, agent_name, output):
         self.output_Q.put((agent_name, deepcopy(output)))
         return []
 
     def enhance_fragment(self, agent_name, fragments):
         fragments.clear()
-        if self.replay_buffer.get_replay_size(agent_name) == config.exp_config.fragment_size:
-            fragments.extend(self.replay_buffer.pop_replay(agent_name))
-
-            # TODO(zrj): GAE
+        fragments.extend(self.replay_buffer.pop_fragment(agent_name))
 
     def set_config(self, conf):
         pass
