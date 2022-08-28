@@ -1,4 +1,5 @@
-auto_str = lambda: auto_str
+def auto_str():
+    return auto_str
 
 
 ##### main

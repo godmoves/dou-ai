@@ -28,7 +28,7 @@ def obs2reward_done(obs: Observation, cache: dict):
             agent2reward = {k: -v for k, v in agent2reward.items()}
 
         agent2done = {k: True for k in agent2reward}
-        flow.print(flow_utils.merge_scalar({f"REWARD/{k}": v for k, v in agent2reward.items()}))
+        flow.print(flow_utils.merge_scalar({f"REWARD/{k}": v for k, v in agent2reward.items()}), to_master=True)
     else:
         agent = obs.infoset.player_position
         agent2reward = {agent: 0}

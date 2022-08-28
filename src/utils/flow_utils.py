@@ -48,20 +48,24 @@ def timer(fn):
     def _fn(*args, **kwargs):
         start = time.time()
         result = fn(*args, **kwargs)
-        fn_name = f'{fn.__module__}_{str(fn).split(" ")[1]}'.replace(".", "_")
+        fn_name = f"{fn.__module__}_{fn.__name__}".replace(".", "_")
         merge_scalar({f"TIMER/{fn_name}": time.time() - start})
         return result
 
+    _fn.__name__ = fn.__name__
+    _fn.__module__ = fn.__module__
     return _fn
 
 
 def counter(fn):
     def _fn(*args, **kwargs):
         result = fn(*args, **kwargs)
-        fn_name = f'{fn.__module__}_{str(fn).split(" ")[1]}'.replace(".", "_")
+        fn_name = f"{fn.__module__}_{fn.__name__}".replace(".", "_")
         merge_adder({f"COUNTER/{fn_name}": 1})
         return result
 
+    _fn.__name__ = fn.__name__
+    _fn.__module__ = fn.__module__
     return _fn
 
 

@@ -44,5 +44,6 @@ def loop(input_Q: Queue, output_Q: Queue, replay_buffer: ReplayBuffer):
         replay_buffer.put_item(agent2reward)
         replay_buffer.put_item(agent2done)
 
+        # update
         obs = next_obs
         done = all(agent2done.values())

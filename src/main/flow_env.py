@@ -48,7 +48,8 @@ class FlowEnv(flow.Environment):
                 raise self.loop_thread.error
 
     def step(self, agent_name, output):
-        return self.output_Q.put((agent_name, deepcopy(output)))
+        self.output_Q.put((agent_name, deepcopy(output)))
+        return []
 
     def enhance_fragment(self, agent_name, fragments):
         fragments.clear()

@@ -4,6 +4,7 @@ import time
 import torch
 from ai.network import Network
 from configs import config
+from utils import math_utils
 from utils import torch_utils
 from utils.flow_utils import flow
 from utils.torch_utils import hvd
@@ -51,9 +52,9 @@ class FlowModel(flow.Model):
         self.network.eval()
 
     def predict(self, batch_obs):
-        states = torch_utils.to_torch(batch_obs)
+        states = torch_utils.to_tensor(batch_obs)
         outputs = self.network(states)
-        return {k: v.cpu().detach().numpy() for k, v in outputs.items()}
+        return math_utils.deep_numpy(outputs)
 
     def setstate_learn(self, state):
         self._init(state)
