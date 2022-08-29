@@ -1,5 +1,5 @@
 """Compute reward to guide RL training."""
-from envs.env import Observation
+from envs.sim_env import Observation
 from utils import const
 from utils import flow_utils
 from utils.flow_utils import flow

@@ -3,13 +3,13 @@ from queue import Queue
 from ai.actions import output2action
 from ai.features import obs2input
 from ai.rewards import obs2reward_done
-from envs.env import Env
+from envs.sim_env import SimEnv
 from main.replay_buffer import ReplayBuffer
 from utils import const
 
 
 def loop(input_Q: Queue, output_Q: Queue, replay_buffer: ReplayBuffer):
-    env = Env()
+    env = SimEnv()
 
     obs = None
     cache = {}
