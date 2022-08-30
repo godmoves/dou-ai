@@ -13,25 +13,28 @@ flow.Environment.__init__ = lambda *args, **kwargs: None
 
 class FlowEnv(flow.Environment):
     @staticmethod
-    def new(env_id=0):
+    def new(env=None):
         return FlowEnv(
             flow.EnvironmentDescriptor(
                 node_id=0,
                 num_envs_on_this_node=1,
                 num_envs_on_this_actor=1,
-                environment_id_on_this_node=env_id,
+                environment_id_on_this_node=0,
                 environment_id_on_this_actor=0,
                 environment_creator_user_args=None,
-            )
+            ),
+            env=env,
         )
 
-    def __init__(self, environment_descriptor):
+    def __init__(self, environment_descriptor, env=None):
         super().__init__(environment_descriptor)
         self.input_Q = Queue()
         self.output_Q = Queue()
         self.replay_buffer = ReplayBuffer(5)
 
-        self.loop_thread = ErrorThread(target=loop, args=(self.input_Q, self.output_Q, self.replay_buffer))
+        self.loop_thread = ErrorThread(
+            target=lambda: loop(self.input_Q, self.output_Q, self.replay_buffer, env), daemon=True
+        )
         self.loop_thread.start()
 
     def reset(self):
@@ -61,14 +64,13 @@ class FlowEnv(flow.Environment):
 
 
 class ErrorThread(Thread):
-    def __init__(self, target, args):
-        super().__init__()
+    def __init__(self, target, daemon=False):
+        super().__init__(daemon=daemon)
         self.target = target
-        self.args = args
         self.error = None
 
     def run(self) -> None:
         try:
-            self.target(*self.args)
+            self.target()
         except Exception as e:
             self.error = e

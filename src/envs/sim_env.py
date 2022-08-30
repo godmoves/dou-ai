@@ -18,9 +18,11 @@ class Observation:
 
 
 class SimEnv:
-    def __init__(self):
+    def __init__(self, env=None):
         super().__init__()
-        self._env = Env()
+        if env is None:
+            env = Env()
+        self._env = env
         self._obs = None
         self.selected = []
         self.legal_action = None

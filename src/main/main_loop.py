@@ -8,8 +8,9 @@ from main.replay_buffer import ReplayBuffer
 from utils import const
 
 
-def loop(input_Q: Queue, output_Q: Queue, replay_buffer: ReplayBuffer):
-    env = SimEnv()
+def loop(input_Q: Queue, output_Q: Queue, replay_buffer: ReplayBuffer, env=None):
+    if env is None:
+        env = SimEnv()
 
     obs = None
     cache = {}

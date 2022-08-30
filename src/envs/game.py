@@ -165,6 +165,11 @@ class GameEnv(object):
             self.get_acting_player_position()
             self.game_infoset = self.get_infoset()
 
+    def done(self):
+        for player in self.players.values():
+            if hasattr(player, "done"):
+                player.done(self.game_infoset, self.winner)
+
     def get_last_move(self):
         last_move = []
         if len(self.card_play_action_seq) != 0:
