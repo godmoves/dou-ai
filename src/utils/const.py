@@ -15,6 +15,7 @@ logits = auto_str()
 landlord_up = auto_str()
 landlord = auto_str()
 landlord_down = auto_str()
+evaluation = auto_str()
 
 # features
 cards = auto_str()

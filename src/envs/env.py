@@ -22,12 +22,36 @@ class Observation:
 
 class Env:
     def __init__(self):
+        from evaluations import agent_list
+
+        self.selfplay_players = {
+            "landlord": DummyAgent("landlord"),
+            "landlord_up": DummyAgent("landlord_up"),
+            "landlord_down": DummyAgent("landlord_down"),
+        }
+
+        self.evaluation_players = [
+            {
+                "landlord": DummyAgent("landlord"),
+                "landlord_up": agent_list.get_agent("douzero_adp", "landlord_up"),
+                "landlord_down": agent_list.get_agent("douzero_adp", "landlord_down"),
+            },
+            {
+                "landlord": agent_list.get_agent("douzero_adp", "landlord"),
+                "landlord_up": DummyAgent("landlord_up"),
+                "landlord_down": DummyAgent("landlord_down"),
+            },
+        ]
+
         self.players = {}
-        for position in ["landlord", "landlord_up", "landlord_down"]:
-            self.players[position] = DummyAgent(position)
         self._env = GameEnv(self.players)
 
-    def reset(self):
+    def reset(self, evaluation=False):
+        if evaluation:
+            self.players.update(random.choice(self.evaluation_players))
+        else:
+            self.players.update(self.selfplay_players)
+
         self._env.reset()
 
         # Randomly shuffle the deck
@@ -53,6 +77,9 @@ class Env:
         return self.get_obs()
 
     def get_obs(self) -> Observation:
+        while type(self.players[self._env.acting_player_position]) is not DummyAgent and not self._env.game_over:
+            self._env.step()
+
         return Observation(
             infoset=self._env.game_infoset,
             winner=self._env.winner if self._env.game_over else None,
@@ -77,7 +104,7 @@ def small_test():
     from envs.game import EnvCard2RealCard
 
     env = Env()
-    obs = env.reset()
+    obs = env.reset(evaluation=True)
     while not obs.winner:
         action = random.choice(obs.infoset.legal_actions)
         next_obs = env.step(action)

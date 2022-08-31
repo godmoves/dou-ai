@@ -27,14 +27,14 @@ class SimEnv:
         self.selected = []
         self.legal_action = None
 
-    def reset(self):
+    def reset(self, evaluation=False):
         assert len(self.selected) == 0, self.selected
-        self._obs = self._env.reset()
+        self._obs = self._env.reset(evaluation)
         obs = self.get_obs()
 
         # TODO(zrj): 春天!
         while obs.winner:
-            obs = self.reset()
+            obs = self.reset(evaluation)
 
         return obs
 
@@ -90,7 +90,7 @@ def small_test():
     from envs.game import EnvCard2RealCard
 
     env = SimEnv()
-    obs = env.reset()
+    obs = env.reset(evaluation=True)
     while not obs.winner:
         action = random.choice(obs.legal_actions)
         next_obs = env.step(action)
