@@ -3,7 +3,9 @@ if __name__ == "__main__":
     from main.flow_run import flow_run
     from main.flow_model import FlowModel
     from utils import config_utils
+    from configs import config
 
+    config.exp_config.save_replay_rate = 1
     config_utils.save_config()
     env = FlowEnv.new()
     model = FlowModel()

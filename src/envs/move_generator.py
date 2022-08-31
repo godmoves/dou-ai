@@ -1,10 +1,10 @@
 import collections
 import itertools
 
-from envs.utils import MIN_PAIRS
-from envs.utils import MIN_SINGLE_CARDS
-from envs.utils import MIN_TRIPLES
-from envs.utils import select
+from envs.game_utils import MIN_PAIRS
+from envs.game_utils import MIN_SINGLE_CARDS
+from envs.game_utils import MIN_TRIPLES
+from envs.game_utils import select
 
 
 class MovesGener(object):

@@ -99,6 +99,8 @@ class GameEnv(object):
         self.get_acting_player_position()
         self.game_infoset = self.get_infoset()
 
+        self.init_replay()
+
     def game_done(self):
         if (
             len(self.info_sets["landlord"].player_hand_cards) == 0
@@ -111,6 +113,80 @@ class GameEnv(object):
             self.update_num_wins_scores()
 
             self.game_over = True
+
+            import random
+            from configs import config
+
+            if random.random() < config.exp_config.save_replay_rate:
+                self.save_replay()
+
+    @staticmethod
+    def convert_replay_card(card, color):
+        card = EnvCard2RealCard[card].replace("10", "T").replace("X", "BJ").replace("D", "RJ")
+        if len(card) == 1:
+            card = ("D", "C", "H", "S")[color] + card
+        return card
+
+    def init_replay(self):
+        self.replay_info = {}
+        card2count = {}
+        for position, cards in self.game_infoset.all_handcards.items():
+            for card in cards:
+                color = card2count.get(card, 0)
+                self.replay_info.setdefault("init", {}).setdefault(position, {}).setdefault(card, []).append(color)
+                card2count[card] = color + 1
+
+        from copy import deepcopy
+
+        landlord_card = deepcopy(self.replay_info["init"]["landlord"])
+        self.replay_info["threeLandlordCards"] = " ".join(
+            [
+                self.convert_replay_card(card, landlord_card[card].pop())
+                for card in self.game_infoset.three_landlord_cards
+            ]
+        )
+
+    def save_replay(self):
+        for i, position in enumerate(("landlord", "landlord_down", "landlord_up")):
+            self.replay_info.setdefault("playerInfo", []).append(
+                {
+                    "id": i,
+                    "index": i,
+                    "role": "landlord" if position == "landlord" else "peasant",
+                    "agentInfo": {"name": self.players[position].name},
+                }
+            )
+
+            init_cards = []
+            for card, colors in self.replay_info["init"][position].items():
+                init_cards.extend([self.convert_replay_card(card, color) for color in colors])
+            self.replay_info.setdefault("initHands", []).append(" ".join(init_cards))
+
+        from copy import deepcopy
+
+        position2init = deepcopy(self.replay_info["init"])
+        for i, move in enumerate(self.card_play_action_seq):
+            position = ("landlord", "landlord_down", "landlord_up")[i % 3]
+            self.replay_info.setdefault("moveHistory", []).append(
+                {
+                    "playerIdx": i % 3,
+                    "move": " ".join([self.convert_replay_card(m, position2init[position][m].pop()) for m in move]),
+                    "info": [],
+                }
+            )
+        del self.replay_info["init"]
+
+        import os
+        import json
+        import time
+        from utils import flow_utils
+
+        replay_dir = os.path.join(flow_utils.log_dir, "replays")
+        os.makedirs(replay_dir) if not os.path.exists(replay_dir) else None
+        replay_file = os.path.join(replay_dir, f"{int(time.time() * 1e9)}.json")
+        with open(replay_file, "w+") as f:
+            json.dump(self.replay_info, f)
+        print(f"save replay in {replay_file}")
 
     def compute_player_utility(self):
 

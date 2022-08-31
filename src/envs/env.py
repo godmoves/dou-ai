@@ -63,6 +63,7 @@ class DummyAgent(object):
     def __init__(self, position):
         self.position = position
         self.action = None
+        self.name = "Ours"
 
     def act(self, infoset):
         assert self.action in infoset.legal_actions

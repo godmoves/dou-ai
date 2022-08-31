@@ -23,6 +23,7 @@ class OurAgent:
 
         import threading
         import torch
+        from configs import config
         from envs.sim_env import SimEnv
         from main.flow_env import FlowEnv
         from main.flow_run import flow_run
@@ -30,6 +31,7 @@ class OurAgent:
 
         torch.set_num_threads(1)
         self.dummy_env = DummyEnv()
+        config.exp_config.save_replay_rate = 0
         env = FlowEnv.new(SimEnv(env=self.dummy_env))
         model = FlowModel()
         model.load_weights(os.environ["OUR_MODEL_DIR"])

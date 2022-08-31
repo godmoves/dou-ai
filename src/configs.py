@@ -10,6 +10,7 @@ class AlgoConfig:
 
 
 class ExpConfig:
+    save_replay_rate = 0.0001
     base_log_dir = "/cephfs/doudizhu/logs/exp"
     load_model = None
     # load_model = ('/cephfs/doudizhu/logs/exp.xxx/appo_checkpoint/learner_cid_0', None)
