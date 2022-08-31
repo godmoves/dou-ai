@@ -17,13 +17,13 @@ class Lambda(torch.nn.Module):
         return self.func(x)
 
 
-def to_torch(obj, cuda=True):
+def to_tensor(obj, cuda=True):
     if isinstance(obj, list) or isinstance(obj, tuple):
-        return type(obj)(to_torch(o, cuda=cuda) for o in obj)
+        return type(obj)(to_tensor(o, cuda=cuda) for o in obj)
     elif isinstance(obj, dict):
-        return {k: to_torch(v, cuda=cuda) for k, v in obj.items()}
+        return {k: to_tensor(v, cuda=cuda) for k, v in obj.items()}
     elif isinstance(obj, np.ndarray):
-        return to_torch(torch.as_tensor(obj), cuda=cuda)
+        return to_tensor(torch.as_tensor(obj), cuda=cuda)
     else:
         return to_cuda(obj) if cuda else obj
 

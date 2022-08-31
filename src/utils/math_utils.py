@@ -23,7 +23,7 @@ def to_batch(values: "list|tuple"):
 
 def deep_numpy(data, dtype=None):
     if isinstance(data, dict):
-        return {k: deep_numpy(v) for k, v in data.items()}
+        return {k: deep_numpy(v, dtype) for k, v in data.items()}
     elif isinstance(data, torch.Tensor):
         return data.detach().cpu().numpy()
     else:
