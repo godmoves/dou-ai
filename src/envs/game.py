@@ -114,11 +114,36 @@ class GameEnv(object):
 
             self.game_over = True
 
+            # save replay
             import random
             from configs import config
 
             if random.random() < config.exp_config.save_replay_rate:
                 self.save_replay()
+
+            # summary
+            from utils import flow_utils
+            from utils.flow_utils import flow
+
+            players = [p.name for _, p in sorted(self.players.items())]
+            player_info = "_".join(players)
+
+            summary = {
+                f"WIN/{player_info}": self.winner == "landlord",
+                f"SCORE/{player_info}": self.num_scores["landlord"],
+            }
+
+            if len(set(players)) > 1:
+                assert "Ours" in players
+                summary.update(
+                    {
+                        f"WIN/Ours": (self.players["landlord"].name == "Ours") == (self.winner == "landlord"),
+                        f"SCORE/Ours": self.num_scores["landlord"]
+                        * (1 if self.players["landlord"].name == "Ours" else -1),
+                    }
+                )
+
+            flow.print(flow_utils.merge_scalar(summary), to_master=True)
 
     @staticmethod
     def convert_replay_card(card, color):

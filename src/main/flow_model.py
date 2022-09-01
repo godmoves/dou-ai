@@ -132,6 +132,7 @@ class FlowModel(flow.Model):
             self.optimizer.step()
 
         # summary
+        flow_utils.merge_adder({"COUNTER/learned_replay": len(advantages)})
         flow.print(
             flow_utils.merge_scalar(
                 {

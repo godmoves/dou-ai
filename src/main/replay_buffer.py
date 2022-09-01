@@ -3,6 +3,7 @@ from multiprocessing import Lock
 import numpy as np
 from configs import config
 from utils import const
+from utils import flow_utils
 
 
 def lock(fn):
@@ -82,3 +83,6 @@ class ReplayBuffer:
             batch.append([inputs, outputs, post_outputs, np.asarray(advantage, np.float)])
 
         self.agent2fragment.setdefault(agent_name, []).append(batch)
+
+        # summary
+        flow_utils.merge_adder({"COUNTER/popped_replay": len(batch)})

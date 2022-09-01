@@ -44,4 +44,16 @@ def output2action(obs: Observation, agent2output: dict, cache: dict):
     post_outputs.setdefault(const.num, {})[const.valid] = np.asarray(1)
     post_outputs.setdefault(const.card, {})[const.valid] = np.asarray(int(num != 0))
 
+    # summary
+    legal_nums = len(set([n for n, c in obs.legal_actions]))
+    legal_cards = len(set([c for n, c in obs.legal_actions if n == num]))
+    flow_utils.merge_scalar(
+        {
+            f"ACTION/legal_nums": legal_nums,
+            f"ACTION/legal_cards": legal_cards,
+            **{f"ACTION/num/{n}": int(n == num) for n in ACTION_CONFIG[const.num]},
+            **{f"ACTION/card/{c}": int(c == card) for c in ACTION_CONFIG[const.card]},
+        }
+    )
+
     return action, agent2post

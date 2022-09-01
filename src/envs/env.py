@@ -80,6 +80,10 @@ class Env:
         while type(self.players[self._env.acting_player_position]) is not DummyAgent and not self._env.game_over:
             self._env.step()
 
+        from utils import flow_utils
+
+        flow_utils.merge_adder({"COUNTER/env_step": 1})
+
         return Observation(
             infoset=self._env.game_infoset,
             winner=self._env.winner if self._env.game_over else None,
