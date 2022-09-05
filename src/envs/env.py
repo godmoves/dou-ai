@@ -70,9 +70,9 @@ class Env:
         self._env.card_play_init(card_play_data)
         return self.get_obs()
 
-    def step(self, action):
+    def step(self, action, value=0):
         assert action in self._env.game_infoset.legal_actions
-        self.players[self._env.acting_player_position].set_action(action)
+        self.players[self._env.acting_player_position].set_action(action, value)
         self._env.step()
         return self.get_obs()
 
@@ -94,14 +94,16 @@ class DummyAgent(object):
     def __init__(self, position):
         self.position = position
         self.action = None
+        self.value = None
         self.name = "Ours"
 
     def act(self, infoset):
         assert self.action in infoset.legal_actions
-        return self.action
+        return self.action, self.value
 
-    def set_action(self, action):
+    def set_action(self, action, value):
         self.action = action
+        self.value = value
 
 
 def small_test():

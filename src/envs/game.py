@@ -92,6 +92,7 @@ class GameEnv(object):
         self.last_pid = "landlord"
 
     def card_play_init(self, card_play_data):
+        self.values = []
         self.info_sets["landlord"].player_hand_cards = card_play_data["landlord"]
         self.info_sets["landlord_up"].player_hand_cards = card_play_data["landlord_up"]
         self.info_sets["landlord_down"].player_hand_cards = card_play_data["landlord_down"]
@@ -190,13 +191,16 @@ class GameEnv(object):
         from copy import deepcopy
 
         position2init = deepcopy(self.replay_info["init"])
-        for i, move in enumerate(self.card_play_action_seq):
+        assert len(self.card_play_action_seq) == len(self.values)
+        for i, (move, value) in enumerate(zip(self.card_play_action_seq, self.values)):
             position = ("landlord", "landlord_down", "landlord_up")[i % 3]
+            move = " ".join([self.convert_replay_card(m, position2init[position][m].pop()) for m in move])
+            move = "pass" if move == "" else move
             self.replay_info.setdefault("moveHistory", []).append(
                 {
                     "playerIdx": i % 3,
-                    "move": " ".join([self.convert_replay_card(m, position2init[position][m].pop()) for m in move]),
-                    "info": [],
+                    "move": move,
+                    "info": {"values": {move: value}},
                 }
             )
         del self.replay_info["init"]
@@ -237,8 +241,9 @@ class GameEnv(object):
         return self.bomb_num
 
     def step(self):
-        action = self.players[self.acting_player_position].act(self.game_infoset)
+        action, value = self.players[self.acting_player_position].act(self.game_infoset)
         assert action in self.game_infoset.legal_actions
+        self.values.append(value)
 
         if len(action) > 0:
             self.last_pid = self.acting_player_position

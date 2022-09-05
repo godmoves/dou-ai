@@ -38,7 +38,7 @@ def loop(input_Q: Queue, output_Q: Queue, replay_buffer: ReplayBuffer, env=None)
 
         # env.step
         action, agent2post = output2action(obs, agent2output, cache)
-        next_obs = env.step(action)
+        next_obs = env.step(*action)
 
         # reward and done
         agent2reward, agent2done = obs2reward_done(next_obs, cache)

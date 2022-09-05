@@ -12,8 +12,8 @@ class DummyEnv:
     def reset(self, *_):
         return self.obs_Q.get()
 
-    def step(self, action):
-        self.action_Q.put(action)
+    def step(self, action, value):
+        self.action_Q.put((action, value))
         return self.obs_Q.get()
 
 

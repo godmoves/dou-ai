@@ -36,7 +36,8 @@ def output2action(obs: Observation, agent2output: dict, cache: dict):
     card_i = outputs[const.card][const.action].item()
     num = ACTION_CONFIG[const.num][num_i]
     card = ACTION_CONFIG[const.card][card_i]
-    action = (num, card)
+    value = outputs[const.value].item()
+    action = (num, card, value)
 
     # post_outputs
     agent2post = {}

@@ -24,6 +24,7 @@ class SimEnv:
             env = Env()
         self._env = env
         self._obs = None
+        self.value = 0
         self.selected = []
         self.legal_action = None
 
@@ -38,12 +39,15 @@ class SimEnv:
 
         return obs
 
-    def step(self, action):
-        assert action in self.legal_action
+    def step(self, num, card, value=None):
+        assert (num, card) in self.legal_action
 
-        num, card = action
+        if value is not None:
+            self.value = value
+
         if num == 0:
-            self._obs = self._env.step(self.selected.copy())
+            self._obs = self._env.step(self.selected.copy(), self.value)
+            self.value = 0
             self.selected.clear()
         else:
             self.selected.extend([card] * num)
@@ -61,7 +65,7 @@ class SimEnv:
 
         # TODO(zrj): don't need to predict !
         if len(obs.legal_actions) == 1 and obs.winner is None:
-            return self.step(obs.legal_actions[0])
+            return self.step(*obs.legal_actions[0])
 
         return obs
 
@@ -93,7 +97,7 @@ def small_test():
     obs = env.reset(evaluation=True)
     while not obs.winner:
         action = random.choice(obs.legal_actions)
-        next_obs = env.step(action)
+        next_obs = env.step(*action)
         num, card = action
         print(
             "".join(

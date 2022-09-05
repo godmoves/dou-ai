@@ -27,7 +27,7 @@ class DouZeroAgent:
 
     def act(self, infoset):
         if len(infoset.legal_actions) == 1:
-            return infoset.legal_actions[0]
+            return infoset.legal_actions[0], 0
 
         obs = get_obs(infoset)
 
@@ -41,4 +41,4 @@ class DouZeroAgent:
         best_action_index = np.argmax(y_pred, axis=0)[0]
         best_action = infoset.legal_actions[best_action_index]
 
-        return best_action
+        return best_action, 0

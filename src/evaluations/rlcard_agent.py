@@ -130,7 +130,7 @@ class RLCardAgent:
 
         assert action in infoset.legal_actions
 
-        return action
+        return action, 0
 
 
 def card_str2list(hand):
