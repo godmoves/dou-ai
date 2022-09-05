@@ -316,7 +316,7 @@ class GameEnv(object):
             self.info_sets[self.acting_player_position].player_hand_cards.sort()
 
     def get_legal_card_play_actions(self):
-        mg = MovesGener(self.info_sets[self.acting_player_position].player_hand_cards)
+        player_hand_cards = self.info_sets[self.acting_player_position].player_hand_cards
 
         action_sequence = self.card_play_action_seq
 
@@ -326,6 +326,13 @@ class GameEnv(object):
                 rival_move = action_sequence[-2]
             else:
                 rival_move = action_sequence[-1]
+
+        moves = self.get_legal_card_play_actions_static(player_hand_cards, rival_move)
+        return moves
+
+    @staticmethod
+    def get_legal_card_play_actions_static(player_hand_cards, rival_move):
+        mg = MovesGener(player_hand_cards)
 
         rival_type = md.get_move_type(rival_move)
         rival_move_type = rival_type["type"]
@@ -400,7 +407,7 @@ class GameEnv(object):
             m.sort()
 
         # remove repeat moves.
-        moves = self.rm_repeat(moves)
+        moves = GameEnv.rm_repeat(moves)
 
         return moves
 

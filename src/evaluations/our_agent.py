@@ -31,6 +31,7 @@ class OurAgent:
 
         torch.set_num_threads(1)
         self.dummy_env = DummyEnv()
+        config.online = True
         config.exp_config.save_replay_rate = 0
         env = FlowEnv.new(SimEnv(env=self.dummy_env))
         model = FlowModel()

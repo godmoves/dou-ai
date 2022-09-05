@@ -63,8 +63,10 @@ class SimEnv:
             legal_actions=self.legal_action,
         )
 
+        from configs import config
+
         # TODO(zrj): don't need to predict !
-        if len(obs.legal_actions) == 1 and obs.winner is None:
+        if not config.online and len(obs.legal_actions) == 1 and obs.winner is None:
             return self.step(*obs.legal_actions[0])
 
         return obs

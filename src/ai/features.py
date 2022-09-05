@@ -77,7 +77,7 @@ def obs2input(obs: Observation, cache: dict):
             [
                 *one_hot(i, range(3)),  # player: 0 - self, 1 - self_down, 2 - self_up
                 *one_hot(position, positions),
-                *one_hot(len(obs.infoset.all_handcards[position]), range(1, 21)),
+                *one_hot(obs.infoset.num_cards_left_dict[position], range(1, 21)),
                 *one_hot(get_move_type(last_move)["type"], range(15)),
             ]
         )
