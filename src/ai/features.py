@@ -54,7 +54,7 @@ def obs2input(obs: Observation, cache: dict):
     boss = not sum(obs.infoset.last_two_moves, [])
 
     hand_counter = collections.Counter(obs.infoset.player_hand_cards)
-    selected_counter = collections.Counter(obs.selected)
+    selected_counter = collections.Counter(obs.sim_obs.selected)
     my_history_counter = collections.Counter(obs.infoset.played_cards[agent])
     up_history_counter = collections.Counter(obs.infoset.played_cards[agent_up])
     down_history_counter = collections.Counter(obs.infoset.played_cards[agent_down])
@@ -115,7 +115,7 @@ def obs2input(obs: Observation, cache: dict):
     from ai.actions import ACTION_CONFIG
 
     mask = np.zeros([len(action_options) for action_options in ACTION_CONFIG.values()])
-    for num, card in obs.legal_actions:
+    for num, card in obs.sim_obs.legal_actions:
         mask[ACTION_CONFIG[const.num].index(num)][ACTION_CONFIG[const.card].index(card)] = 1
 
     features = {

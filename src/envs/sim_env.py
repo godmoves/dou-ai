@@ -1,20 +1,8 @@
 import random
-from dataclasses import dataclass
 
 from envs.env import Env
-from envs.game import InfoSet
-
-
-@dataclass
-class Observation:
-    # info set of current game player
-    infoset: InfoSet
-    # selected cards
-    selected: list
-    # legal actions
-    legal_actions: list
-    # winner of the game (None: game not over)
-    winner: str = None
+from envs.env import Observation
+from envs.env import SimObservation
 
 
 class SimEnv:
@@ -56,18 +44,15 @@ class SimEnv:
 
     def get_obs(self) -> Observation:
         self.legal_action = self.get_legal_actions()
-        obs = Observation(
-            infoset=self._obs.infoset,
-            winner=self._obs.winner,
-            selected=self.selected,
-            legal_actions=self.legal_action,
-        )
+
+        obs = self._obs
+        obs.sim_obs = SimObservation(selected=self.selected, legal_actions=self.legal_action)
 
         from configs import config
 
         # TODO(zrj): don't need to predict !
-        if not config.online and len(obs.legal_actions) == 1 and obs.winner is None:
-            return self.step(*obs.legal_actions[0])
+        if not config.online and len(obs.sim_obs.legal_actions) == 1 and obs.winner is None:
+            return self.step(*obs.sim_obs.legal_actions[0])
 
         return obs
 
@@ -98,7 +83,7 @@ def small_test():
     env = SimEnv()
     obs = env.reset(evaluation=True)
     while not obs.winner:
-        action = random.choice(obs.legal_actions)
+        action = random.choice(obs.sim_obs.legal_actions)
         next_obs = env.step(*action)
         num, card = action
         print(
@@ -106,9 +91,9 @@ def small_test():
                 [
                     f"{obs.infoset.player_position: <20}|",
                     f"{''.join([EnvCard2RealCard[j] for j in obs.infoset.all_handcards[obs.infoset.player_position]]): <25}|",
-                    f"{''.join([EnvCard2RealCard[j] for j in obs.selected]): <15}|",
+                    f"{''.join([EnvCard2RealCard[j] for j in obs.sim_obs.selected]): <15}|",
                     f"{num} {EnvCard2RealCard[card]: <3}|",
-                    f"{str(len(obs.legal_actions)): <4}|",
+                    f"{str(len(obs.sim_obs.legal_actions)): <4}|",
                     f"{next_obs.winner}",
                 ]
             )

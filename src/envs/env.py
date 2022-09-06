@@ -13,11 +13,23 @@ deck.extend([20, 30])
 
 
 @dataclass
+class SimObservation:
+    # selected cards
+    selected: list
+    # legal actions
+    legal_actions: list
+
+
+@dataclass
 class Observation:
     # info set of current game player
     infoset: InfoSet
     # winner of the game (None: game not over)
     winner: str = None
+    # players' score
+    player2score: str = None
+    # sim_env observation
+    sim_obs: SimObservation = None
 
 
 class Env:
@@ -46,7 +58,7 @@ class Env:
         self.players = {}
         self._env = GameEnv(self.players)
 
-    def reset(self, evaluation=False):
+    def reset(self, evaluation=False) -> Observation:
         if evaluation:
             self.players.update(random.choice(self.evaluation_players))
         else:
@@ -70,7 +82,7 @@ class Env:
         self._env.card_play_init(card_play_data)
         return self.get_obs()
 
-    def step(self, action, value=0):
+    def step(self, action, value=0) -> Observation:
         assert action in self._env.game_infoset.legal_actions
         self.players[self._env.acting_player_position].set_action(action, value)
         self._env.step()
