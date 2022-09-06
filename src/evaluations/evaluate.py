@@ -84,7 +84,7 @@ if __name__ == "__main__":
     os.environ["CUDA_VISIBLE_DEVICES"] = ""
 
     # specify our_model_dir
-    os.environ["OUR_MODEL_DIR"] = "/cephfs/doudizhu/logs/exp.1662197730646736685/appo_checkpoint/learner_cid_0"
+    os.environ["OUR_MODEL_DIR"] = "/cephfs/doudizhu/logs/exp.1662350281249893261/appo_checkpoint/learner_cid_0"
 
     evaluate(
         agents=["our", "douzero_adp"],
