@@ -1,6 +1,6 @@
 class AlgoConfig:
     lr = 1e-4
-    gamma = 0.995
+    gamma = 1.0
     gae_lambda = 0.95
     ppo_clip = 0.1
     policy_coeff = 1.0
