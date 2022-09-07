@@ -52,7 +52,10 @@ class SimEnv:
 
         # TODO(zrj): don't need to predict !
         if (
-            not config.online and len(obs.sim_obs.legal_actions) == 1 and obs.winner is None and random.random() < 0.99
+            not config.online
+            and len(obs.sim_obs.legal_actions) == 1
+            and obs.winner is None
+            and random.random() < config.exp_config.skip_unnecessary_obs_rate
         ):  # NOTE: train value-prediction !
             return self.step(*obs.sim_obs.legal_actions[0])
 

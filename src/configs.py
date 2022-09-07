@@ -27,6 +27,11 @@ class ExpConfig:
     fragment_size = 8
     # NOTE: the actual batch size for one GPU is: replay_size * replay_per_batch
 
+    # the rate of evaluating model during training
+    evaluation_rate = 0.01
+    # the rate of skipping unnecessary obs (with only one legal action) in sim_env
+    skip_unnecessary_obs_rate = 0.99
+
 
 class Config:
     online = False

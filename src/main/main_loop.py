@@ -20,7 +20,7 @@ def loop(input_Q: Queue, output_Q: Queue, replay_buffer: ReplayBuffer, env=None)
     evaluation = False
     while True:
         if done:
-            evaluation = bool(random.random() < 0.01)
+            evaluation = bool(random.random() < config.exp_config.evaluation_rate)
             obs = env.reset(evaluation)
 
         if config.online:
