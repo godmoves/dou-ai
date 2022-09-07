@@ -1,10 +1,29 @@
 """Convert environment observation to network inputs."""
+import collections
+
 import numpy as np
-from envs.env import Observation
 from envs.game import EnvCard2RealCard
+from envs.sim_env import Observation
 from utils import const
 from utils import flow_utils
 from utils import math_utils
+
+
+FEATURE_CONFIG = {
+    # Format: feature_name, feature_dim
+    const.cards: 57,
+    const.players: 41,
+    const.common: 3,
+}
+
+
+CARD_LIST = sorted(list(EnvCard2RealCard.keys()))
+
+
+def one_hot(value, v_range: "list|tuple|range", other: bool = False):
+    vector = [0] * (len(v_range) + int(other))
+    vector[-1 if (value not in v_range and other) else v_range.index(value)] = 1
+    return vector
 
 
 @flow_utils.timer
@@ -18,14 +37,92 @@ def obs2input(obs: Observation, cache: dict):
     Returns:
         a dict from agent to its network inputs.
     """
+    positions = (const.landlord, const.landlord_down, const.landlord_up)
     agent = obs.infoset.player_position
-    card_enum = sorted(list(EnvCard2RealCard.keys()))
-    hand_card_num = [obs.infoset.all_handcards[agent].count(card) for card in card_enum]
-    hand_cards = [[1] * n + [0] * (4 - n) for n in hand_card_num]
-    return {
-        agent: math_utils.deep_numpy(
-            {
-                const.hand_cards: hand_cards,
-            }
+    agent_up = positions[(positions.index(agent) - 1) % 3]
+    agent_down = positions[(positions.index(agent) + 1) % 3]
+
+    from envs.move_generator import MovesGener
+    from envs.move_detector import get_move_type
+
+    gen = MovesGener(obs.infoset.player_hand_cards)
+    solo_chain = set(sum(gen.gen_type_8_serial_single(5), []))
+    pair_chain = set(sum(gen.gen_type_9_serial_pair(3), []))
+    trio_chain = set(sum(gen.gen_type_10_serial_triple(2), []))
+    boom = set(sum(gen.gen_type_4_bomb(), []))
+    rocket = bool(gen.gen_type_5_king_bomb())
+    boss = not sum(obs.infoset.last_two_moves, [])
+
+    hand_counter = collections.Counter(obs.infoset.player_hand_cards)
+    selected_counter = collections.Counter(obs.sim_obs.selected)
+    my_history_counter = collections.Counter(obs.infoset.played_cards[agent])
+    up_history_counter = collections.Counter(obs.infoset.played_cards[agent_up])
+    down_history_counter = collections.Counter(obs.infoset.played_cards[agent_down])
+    up_last_move_counter = collections.Counter(obs.infoset.last_move_dict[agent_up])
+    down_last_move_counter = collections.Counter(obs.infoset.last_move_dict[agent_down])
+    three_landlord_card_left_counter = collections.Counter(obs.infoset.three_landlord_cards)
+
+    cards = []
+    for card in CARD_LIST:
+        cards.append(
+            [
+                # basic
+                *one_hot(card, CARD_LIST),
+                *one_hot(hand_counter[card], range(5)),
+                *one_hot(selected_counter[card], range(5)),
+                # history (sum)
+                *one_hot(my_history_counter[card], range(5)),
+                *one_hot(up_history_counter[card], range(5)),
+                *one_hot(down_history_counter[card], range(5)),
+                # last move (very short-term memory) TODO(zrj): long-term memory
+                *one_hot(up_last_move_counter[card], range(5)),
+                *one_hot(down_last_move_counter[card], range(5)),
+                # helper
+                card in solo_chain,
+                card in pair_chain,
+                card in trio_chain,
+                # TODO(zrj): three_landlord_card, color
+                *one_hot(three_landlord_card_left_counter[card], range(4)),
+            ]
         )
+
+    players = []
+    for i, position in enumerate((agent, agent_up, agent_down)):
+        num_cards_left = obs.infoset.num_cards_left_dict[position]
+        last_move = obs.infoset.last_move_dict[position]
+        players.append(
+            [
+                # 玩家的位置和身份
+                *one_hot(i, range(3)),
+                *one_hot(position, positions),
+                # num of cards left
+                *one_hot(num_cards_left, range(1, 21)),
+                # type of last_move
+                *one_hot(get_move_type(last_move)["type"], range(15)),
+            ]
+        )
+
+    common = [
+        [
+            # helper
+            boss,
+            rocket,
+            len(boom),
+        ]
+    ]
+
+    # mask
+    from ai.actions import ACTION_CONFIG
+
+    mask = np.zeros([len(action_options) for action_options in ACTION_CONFIG.values()])
+    for num, card in obs.sim_obs.legal_actions:
+        mask[ACTION_CONFIG[const.num].index(num)][ACTION_CONFIG[const.card].index(card)] = 1
+
+    features = {
+        const.cards: cards,
+        const.players: players,
+        const.common: common,
+        const.mask: mask,
     }
+
+    return {agent: math_utils.deep_numpy(features, dtype=np.float32)}

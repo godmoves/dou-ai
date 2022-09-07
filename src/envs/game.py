@@ -92,12 +92,15 @@ class GameEnv(object):
         self.last_pid = "landlord"
 
     def card_play_init(self, card_play_data):
+        self.values = []
         self.info_sets["landlord"].player_hand_cards = card_play_data["landlord"]
         self.info_sets["landlord_up"].player_hand_cards = card_play_data["landlord_up"]
         self.info_sets["landlord_down"].player_hand_cards = card_play_data["landlord_down"]
         self.three_landlord_cards = card_play_data["three_landlord_cards"]
         self.get_acting_player_position()
         self.game_infoset = self.get_infoset()
+
+        self.init_replay()
 
     def game_done(self):
         if (
@@ -111,6 +114,108 @@ class GameEnv(object):
             self.update_num_wins_scores()
 
             self.game_over = True
+
+            # save replay
+            import random
+            from configs import config
+
+            if random.random() < config.exp_config.save_replay_rate:
+                self.save_replay()
+
+            # summary
+            from utils import flow_utils
+            from utils.flow_utils import flow
+
+            players = [p.name for _, p in sorted(self.players.items())]
+            player_info = "_".join(players)
+
+            summary = {
+                f"WIN/{player_info}": self.winner == "landlord",
+                f"SCORE/{player_info}": self.num_scores["landlord"],
+            }
+
+            if len(set(players)) > 1:
+                assert "Ours" in players
+                summary.update(
+                    {
+                        f"WIN/Ours": (self.players["landlord"].name == "Ours") == (self.winner == "landlord"),
+                        f"SCORE/Ours": self.num_scores["landlord"]
+                        * (1 if self.players["landlord"].name == "Ours" else -1),
+                    }
+                )
+
+            flow.print(flow_utils.merge_scalar(summary), to_master=True)
+
+    @staticmethod
+    def convert_replay_card(card, color):
+        card = EnvCard2RealCard[card].replace("10", "T").replace("X", "BJ").replace("D", "RJ")
+        if len(card) == 1:
+            card = ("D", "C", "H", "S")[color] + card
+        return card
+
+    def init_replay(self):
+        self.replay_info = {}
+        card2count = {}
+        for position, cards in self.game_infoset.all_handcards.items():
+            for card in cards:
+                color = card2count.get(card, 0)
+                self.replay_info.setdefault("init", {}).setdefault(position, {}).setdefault(card, []).append(color)
+                card2count[card] = color + 1
+
+        from copy import deepcopy
+
+        landlord_card = deepcopy(self.replay_info["init"]["landlord"])
+        self.replay_info["threeLandlordCards"] = " ".join(
+            [
+                self.convert_replay_card(card, landlord_card[card].pop())
+                for card in self.game_infoset.three_landlord_cards
+            ]
+        )
+
+    def save_replay(self):
+        for i, position in enumerate(("landlord", "landlord_down", "landlord_up")):
+            self.replay_info.setdefault("playerInfo", []).append(
+                {
+                    "id": i,
+                    "index": i,
+                    "role": "landlord" if position == "landlord" else "peasant",
+                    "agentInfo": {"name": self.players[position].name},
+                }
+            )
+
+            init_cards = []
+            for card, colors in self.replay_info["init"][position].items():
+                init_cards.extend([self.convert_replay_card(card, color) for color in colors])
+            self.replay_info.setdefault("initHands", []).append(" ".join(init_cards))
+
+        from copy import deepcopy
+
+        position2init = deepcopy(self.replay_info["init"])
+        assert len(self.card_play_action_seq) == len(self.values)
+        for i, (move, value) in enumerate(zip(self.card_play_action_seq, self.values)):
+            position = ("landlord", "landlord_down", "landlord_up")[i % 3]
+            move = " ".join([self.convert_replay_card(m, position2init[position][m].pop()) for m in move])
+            move = "pass" if move == "" else move
+            self.replay_info.setdefault("moveHistory", []).append(
+                {
+                    "playerIdx": i % 3,
+                    "move": move,
+                    "info": {"values": {move: value}},
+                }
+            )
+        del self.replay_info["init"]
+
+        import os
+        import json
+        import time
+        from utils import flow_utils
+
+        replay_dir = os.path.join(flow_utils.log_dir, "replays")
+        os.makedirs(replay_dir) if not os.path.exists(replay_dir) else None
+        replay_file = os.path.join(replay_dir, f"{int(time.time() * 1e9)}.json")
+        with open(replay_file, "w+") as f:
+            json.dump(self.replay_info, f)
+        print(f"save replay in {replay_file}")
 
     def compute_player_utility(self):
 
@@ -136,8 +241,9 @@ class GameEnv(object):
         return self.bomb_num
 
     def step(self):
-        action = self.players[self.acting_player_position].act(self.game_infoset)
+        action, value = self.players[self.acting_player_position].act(self.game_infoset)
         assert action in self.game_infoset.legal_actions
+        self.values.append(value)
 
         if len(action) > 0:
             self.last_pid = self.acting_player_position
@@ -164,6 +270,11 @@ class GameEnv(object):
         if not self.game_over:
             self.get_acting_player_position()
             self.game_infoset = self.get_infoset()
+
+    def done(self):
+        for player in self.players.values():
+            if hasattr(player, "done"):
+                player.done(self.game_infoset, self.winner)
 
     def get_last_move(self):
         last_move = []
@@ -205,7 +316,7 @@ class GameEnv(object):
             self.info_sets[self.acting_player_position].player_hand_cards.sort()
 
     def get_legal_card_play_actions(self):
-        mg = MovesGener(self.info_sets[self.acting_player_position].player_hand_cards)
+        player_hand_cards = self.info_sets[self.acting_player_position].player_hand_cards
 
         action_sequence = self.card_play_action_seq
 
@@ -215,6 +326,13 @@ class GameEnv(object):
                 rival_move = action_sequence[-2]
             else:
                 rival_move = action_sequence[-1]
+
+        moves = self.get_legal_card_play_actions_static(player_hand_cards, rival_move)
+        return moves
+
+    @staticmethod
+    def get_legal_card_play_actions_static(player_hand_cards, rival_move):
+        mg = MovesGener(player_hand_cards)
 
         rival_type = md.get_move_type(rival_move)
         rival_move_type = rival_type["type"]
@@ -289,7 +407,7 @@ class GameEnv(object):
             m.sort()
 
         # remove repeat moves.
-        moves = self.rm_repeat(moves)
+        moves = GameEnv.rm_repeat(moves)
 
         return moves
 

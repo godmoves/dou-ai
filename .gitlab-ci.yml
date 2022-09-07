@@ -1,0 +1,42 @@
+stages:
+  - Build Docker Image
+  - Start Experiment
+  - Stop Experiment
+
+variables:
+  WEBHOOK: "http://11.1.1.196:30080/redirect?feishu=https://open.feishu.cn/open-apis/bot/v2/hook/72403966-d3ea-4e62-9548-b34681a5f050"
+  DOCKER_BASE_REGISTRY: "registry.inspir.ai:5000"
+  DOCKER_REGISTRY: "${DOCKER_BASE_REGISTRY}/game/$CI_PROJECT_NAME:"
+  CUR_DIR: $CI_PROJECT_DIR
+  TOOLS_BASE_DIR_NAME: "ai-alg-exp-ci-tools"
+  TOOLS_DIR: "/cephfs/infra/alg/${TOOLS_BASE_DIR_NAME}"
+
+build:
+  stage: Build Docker Image
+  script:
+    - export CURRENT_TIMESTAMP=`date +%Y%m%d%H%M%S`
+    - DOCKER_IMAGE=${DOCKER_REGISTRY}${CURRENT_TIMESTAMP}
+    - echo "export DOCKER_IMAGE=${DOCKER_IMAGE}" > IMAGE
+    - docker build -t ${DOCKER_IMAGE} .
+    - docker push ${DOCKER_IMAGE}
+    - curl $WEBHOOK -H 'Content-Type:application/json' -d "{\"CI_RESULT\":\"构建成功\",\"GITLAB_USER_NAME \":\"$GITLAB_USER_NAME\",\"CI_PROJECT_NAME\":\"$CI_PROJECT_NAME\",\"CI_COMMIT_SHA\":\"$CI_COMMIT_SHA\",\"CI_COMMIT_REF_NAME\":\"$CI_COMMIT_REF_NAME\",\"CI_REPOSITORY_URL\":\"$CI_PROJECT_URL$PIPELINES$CI_PIPELINE_ID\", \"GITLAB_USER_LOGIN\":\"$GITLAB_USER_LOGIN\", \"DOCKER_IMAGE_URL\":\"$DOCKER_IMAGE\"}"
+  when: manual
+  artifacts:
+    paths:
+      - IMAGE
+
+start:
+  stage: Start Experiment
+  script:
+    - sh $TOOLS_DIR/start.sh $CI_PIPELINE_URL $CI_COMMIT_SHA $CI_PROJECT_DIR
+  when: manual
+  except:
+    - /^experiments.*$/
+
+stop:
+  stage: Stop Experiment
+  script:
+    - sh $TOOLS_DIR/stop.sh $CI_COMMIT_SHA
+  when: manual
+  except:
+    - /^experiments.*$/

@@ -1,6 +1,6 @@
 import collections
 
-from envs.utils import *
+from envs.game_utils import *
 
 # check if move is a continuous sequence
 def is_continuous_seq(move):
