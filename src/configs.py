@@ -1,6 +1,6 @@
 class AlgoConfig:
     lr = 1e-4
-    gamma = 0.995
+    gamma = 1.0
     gae_lambda = 0.95
     ppo_clip = 0.1
     policy_coeff = 1.0
@@ -26,6 +26,11 @@ class ExpConfig:
     replay_per_batch = 5120 // replay_size
     fragment_size = 8
     # NOTE: the actual batch size for one GPU is: replay_size * replay_per_batch
+
+    # the rate of evaluating model during training
+    evaluation_rate = 0.01
+    # the rate of skipping unnecessary obs (with only one legal action) in sim_env
+    skip_unnecessary_obs_rate = 0.99
 
 
 class Config:

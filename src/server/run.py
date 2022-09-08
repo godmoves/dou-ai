@@ -146,9 +146,10 @@ def predict():
                 last_moves.append([RealCard2EnvCard[c] for c in request.form.get(field)])
 
             # Played cards
-            played_cards = []
-            for field in ["played_cards_landlord", "played_cards_landlord_down", "played_cards_landlord_up"]:
-                played_cards.append([RealCard2EnvCard[c] for c in request.form.get(field)])
+            played_cards = {}
+            for pos in ["landlord", "landlord_up", "landlord_down"]:
+                cards = [RealCard2EnvCard[c] for c in request.form.get(f"played_cards_{pos}")]
+                played_cards[pos] = cards
 
             # Bomb Num
             bomb_num = int(request.form.get("bomb_num"))
@@ -169,6 +170,12 @@ def predict():
             if len(card_play_action_seq) >= 3:
                 last_move_dict[pos_map[player_position]] = card_play_action_seq[-3]
 
+            # All handcards
+            all_handcards = {}
+            for pos in ["landlord", "landlord_up", "landlord_down"]:
+                cards = [RealCard2EnvCard[c] for c in request.form.get(f"handcards_{pos}")]
+                all_handcards[pos] = cards
+
             # InfoSet
             info_set = InfoSet(player_position=pos_map[player_position])
             info_set.player_hand_cards = player_hand_cards
@@ -181,6 +188,7 @@ def predict():
             info_set.bomb_num = bomb_num
             info_set.last_two_moves = last_two_moves
             info_set.last_move_dict = last_move_dict
+            info_set.all_handcards = all_handcards
 
             # Get rival move and legal_actions
             rival_move = []
@@ -260,6 +268,7 @@ if __name__ == "__main__":
 
     parser = argparse.ArgumentParser(description="Agent backend")
     parser.add_argument("--host", type=str, default="0.0.0.0")
+    parser.add_argument("--port", type=int, default=5000)
     parser.add_argument("--debug", action="store_true")
     args = parser.parse_args()
-    app.run(host=args.host, debug=args.debug)
+    app.run(host=args.host, port=args.port, debug=args.debug)
