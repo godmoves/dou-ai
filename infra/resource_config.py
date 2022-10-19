@@ -1,6 +1,6 @@
 project_name = "dou-ai"
 exp_name = "exp"
-docker_image = "registry.inspir.ai:5000/game/dou-ai:20220902115332"
+docker_image = "registry.inspir.ai:5000/game/dou-ai:20221019104011"
 webhook_url = "https://open.feishu.cn/open-apis/bot/v2/hook/fc6c0364-bb46-4549-b6fe-23c6d1a7623b"
 
 cpu_replicas = 1
