@@ -21,6 +21,7 @@ class FlowEnv(flow.Environment):
                 num_envs_on_this_actor=1,
                 environment_id_on_this_node=0,
                 environment_id_on_this_actor=0,
+                environment_id_on_this_task=0,
                 environment_creator_user_args=None,
             ),
             env=env,
