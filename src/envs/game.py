@@ -144,7 +144,7 @@ class GameEnv(object):
                     }
                 )
 
-            flow.print(flow_utils.merge_scalar(summary), to_master=True)
+            flow_utils.merge_scalar(summary)
 
     @staticmethod
     def convert_replay_card(card, color):
