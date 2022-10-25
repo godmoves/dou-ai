@@ -7,23 +7,38 @@ variables:
   WEBHOOK: "http://11.1.1.196:30080/redirect?feishu=https://open.feishu.cn/open-apis/bot/v2/hook/72403966-d3ea-4e62-9548-b34681a5f050"
   DOCKER_BASE_REGISTRY: "registry.inspir.ai:5000"
   DOCKER_REGISTRY: "${DOCKER_BASE_REGISTRY}/game/$CI_PROJECT_NAME:"
+  PROD_DOCKER_BASE_REGISTRY: "registry.cn-beijing.aliyuncs.com"
+  PROD_DOCKER_REGISTRY: "${PROD_DOCKER_BASE_REGISTRY}/s6/s6-bj:"
   CUR_DIR: $CI_PROJECT_DIR
   TOOLS_BASE_DIR_NAME: "ai-alg-exp-ci-tools"
   TOOLS_DIR: "/cephfs/infra/alg/${TOOLS_BASE_DIR_NAME}"
 
-build:
+build-dev-docker-image:
   stage: Build Docker Image
   script:
-    - export CURRENT_TIMESTAMP=`date +%Y%m%d%H%M%S`
-    - DOCKER_IMAGE=${DOCKER_REGISTRY}${CURRENT_TIMESTAMP}
+    - export CURRENT_TIMESTAMP=`date +%Y%m%d`
+    - python infra/online_deploy_utils.py -m generate -q $CI_COMMIT_SHA
+    - source dou_env
+    - DOCKER_IMAGE=${DOCKER_REGISTRY}${CURRENT_TIMESTAMP}_${VERSION}_${CI_COMMIT_SHA:0:8}
     - echo "export DOCKER_IMAGE=${DOCKER_IMAGE}" > IMAGE
     - docker build -t ${DOCKER_IMAGE} .
     - docker push ${DOCKER_IMAGE}
     - curl $WEBHOOK -H 'Content-Type:application/json' -d "{\"CI_RESULT\":\"构建成功\",\"GITLAB_USER_NAME \":\"$GITLAB_USER_NAME\",\"CI_PROJECT_NAME\":\"$CI_PROJECT_NAME\",\"CI_COMMIT_SHA\":\"$CI_COMMIT_SHA\",\"CI_COMMIT_REF_NAME\":\"$CI_COMMIT_REF_NAME\",\"CI_REPOSITORY_URL\":\"$CI_PROJECT_URL$PIPELINES$CI_PIPELINE_ID\", \"GITLAB_USER_LOGIN\":\"$GITLAB_USER_LOGIN\", \"DOCKER_IMAGE_URL\":\"$DOCKER_IMAGE\"}"
   when: manual
-  artifacts:
-    paths:
-      - IMAGE
+
+build-aliyun-docker-image:
+  stage: Build Docker Image
+  script:
+    - docker login --username=${DOCKER_PROD_USERNAME} ${PROD_DOCKER_BASE_REGISTRY} --password=${DOCKER_PROD_PASSWORD}
+    - export CURRENT_TIMESTAMP=`date +%Y%m%d`
+    - python infra/online_deploy_utils.py -m generate -q $CI_COMMIT_SHA
+    - source dou_env
+    - DOCKER_IMAGE=${PROD_DOCKER_REGISTRY}${CI_PROJECT_NAME}_${CURRENT_TIMESTAMP}_${VERSION}_${CI_COMMIT_SHA:0:8}
+    - echo "export DOCKER_IMAGE=${DOCKER_IMAGE}" > IMAGE
+    - docker build -t ${DOCKER_IMAGE} .
+    - docker push ${DOCKER_IMAGE}
+    - curl $WEBHOOK -H 'Content-Type:application/json' -d "{\"CI_RESULT\":\"构建成功\",\"GITLAB_USER_NAME \":\"$GITLAB_USER_NAME\",\"CI_PROJECT_NAME\":\"$CI_PROJECT_NAME\",\"CI_COMMIT_SHA\":\"$CI_COMMIT_SHA\",\"CI_COMMIT_REF_NAME\":\"$CI_COMMIT_REF_NAME\",\"CI_REPOSITORY_URL\":\"$CI_PROJECT_URL$PIPELINES$CI_PIPELINE_ID\", \"GITLAB_USER_LOGIN\":\"$GITLAB_USER_LOGIN\", \"DOCKER_IMAGE_URL\":\"$DOCKER_IMAGE\"}"
+  when: manual
 
 start:
   stage: Start Experiment
