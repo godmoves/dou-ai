@@ -1,0 +1,11 @@
+[config]
+version = "0.0.1"
+baseline_model_path = "/cephfs/doudizhu/logs/exp.1664423454736984630/appo_checkpoint/learner_cid_0/checkpoint-1664436497419136506.npz"
+level7_model_path = "/cephfs/doudizhu/logs/exp.1664423454736984630/appo_checkpoint/learner_cid_0/checkpoint-1664436497419136506.npz"
+level6_model_path = "/cephfs/doudizhu/logs/exp.1664699384577151864/appo_checkpoint/learner_cid_0/checkpoint-1664858196745984182.npz"
+level5_model_path = "/cephfs/doudizhu/logs/exp.1664699384577151864/appo_checkpoint/learner_cid_0/checkpoint-1664732657429972446.npz"
+level4_model_path = "/cephfs/doudizhu/logs/exp.1664699384577151864/appo_checkpoint/learner_cid_0/checkpoint-1664719291620095904.npz"
+level3_model_path = "/cephfs/doudizhu/logs/exp.1664699384577151864/appo_checkpoint/learner_cid_0/checkpoint-1664713897225016304.npz"
+level2_model_path = "/cephfs/doudizhu/logs/exp.1664699384577151864/appo_checkpoint/learner_cid_0/checkpoint-1664708479702948616.npz"
+level1_model_path = "/cephfs/doudizhu/logs/exp.1664699384577151864/appo_checkpoint/learner_cid_0/checkpoint-1664700264013440060.npz"
+cut_model_path = "/cephfs/doudizhu/logs/exp.1666246303669451823/appo_checkpoint/learner_cid_0/checkpoint-1666251312518451091.npz"

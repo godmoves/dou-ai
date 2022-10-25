@@ -1,3 +1,7 @@
 rlcard
 Flask==2.1.0
 flask-cors
+pytoml
+prometheus-client==0.14.1
+toml
+gunicorn==20.1.0
