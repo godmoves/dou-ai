@@ -1,75 +1,31 @@
+import random
+import os
+import json
+import time
 from copy import deepcopy
 
+from configs import config
 from envs import move_detector as md
 from envs import move_selector as ms
+from envs import game_utils
 from envs.move_generator import MovesGener
-
-EnvCard2RealCard = {
-    3: "3",
-    4: "4",
-    5: "5",
-    6: "6",
-    7: "7",
-    8: "8",
-    9: "9",
-    10: "10",
-    11: "J",
-    12: "Q",
-    13: "K",
-    14: "A",
-    17: "2",
-    20: "X",
-    30: "D",
-}
-
-RealCard2EnvCard = {
-    "3": 3,
-    "4": 4,
-    "5": 5,
-    "6": 6,
-    "7": 7,
-    "8": 8,
-    "9": 9,
-    "10": 10,
-    "J": 11,
-    "Q": 12,
-    "K": 13,
-    "A": 14,
-    "2": 17,
-    "X": 20,
-    "D": 30,
-}
-
-bombs = [
-    [3, 3, 3, 3],
-    [4, 4, 4, 4],
-    [5, 5, 5, 5],
-    [6, 6, 6, 6],
-    [7, 7, 7, 7],
-    [8, 8, 8, 8],
-    [9, 9, 9, 9],
-    [10, 10, 10, 10],
-    [11, 11, 11, 11],
-    [12, 12, 12, 12],
-    [13, 13, 13, 13],
-    [14, 14, 14, 14],
-    [17, 17, 17, 17],
-    [20, 30],
-]
+from utils import flow_utils
+from utils.flow_utils import flow
 
 
 class GameEnv(object):
     def __init__(self, players):
+        self.players = players
 
-        self.card_play_action_seq = []
-
-        self.three_landlord_cards = None
         self.game_over = False
 
         self.acting_player_position = None
+        self.winner = None
+
+        self.three_landlord_cards = None
         self.player_utility_dict = None
 
-        self.players = players
+        self.card_play_action_seq = []
 
         self.last_move_dict = {"landlord": [], "landlord_up": [], "landlord_down": []}
 
@@ -78,9 +34,46 @@ class GameEnv(object):
         self.last_move = []
         self.last_two_moves = []
 
-        self.num_wins = {"landlord": 0, "farmer": 0}
+        self.info_sets = {
+            "landlord": InfoSet("landlord"),
+            "landlord_up": InfoSet("landlord_up"),
+            "landlord_down": InfoSet("landlord_down"),
+        }
 
+        self.bomb_num = 0
+        self.spring = {"landlord": 0, "farmer": 0}
+        self.last_pid = "landlord"
+
+        # Accumulative value used for player evaluation.
+        self.num_wins = {"landlord": 0, "farmer": 0}
         self.num_scores = {"landlord": 0, "farmer": 0}
+
+    def card_play_init(self, card_play_data):
+        self.values = []
+        self.info_sets["landlord"].player_hand_cards = card_play_data["landlord"]
+        self.info_sets["landlord_up"].player_hand_cards = card_play_data["landlord_up"]
+        self.info_sets["landlord_down"].player_hand_cards = card_play_data["landlord_down"]
+        self.three_landlord_cards = card_play_data["three_landlord_cards"]
+        self._get_acting_player_position()
+        self.game_infoset = self._get_infoset()
+
+        self.init_replay()
+
+    def reset(self):
+        self.card_play_action_seq = []
+
+        self.three_landlord_cards = None
+        self.game_over = False
+
+        self.acting_player_position = None
+        self.player_utility_dict = None
+
+        self.last_move_dict = {"landlord": [], "landlord_up": [], "landlord_down": []}
+
+        self.played_cards = {"landlord": [], "landlord_up": [], "landlord_down": []}
+
+        self.last_move = []
+        self.last_two_moves = []
 
         self.info_sets = {
             "landlord": InfoSet("landlord"),
@@ -91,67 +84,41 @@ class GameEnv(object):
         self.bomb_num = 0
         self.last_pid = "landlord"
 
-    def card_play_init(self, card_play_data):
-        self.values = []
-        self.info_sets["landlord"].player_hand_cards = card_play_data["landlord"]
-        self.info_sets["landlord_up"].player_hand_cards = card_play_data["landlord_up"]
-        self.info_sets["landlord_down"].player_hand_cards = card_play_data["landlord_down"]
-        self.three_landlord_cards = card_play_data["three_landlord_cards"]
-        self.get_acting_player_position()
-        self.game_infoset = self.get_infoset()
+    def step(self):
+        action, value = self.players[self.acting_player_position].act(self.game_infoset)
+        assert action in self.game_infoset.legal_actions
+        self.values.append(value)
 
-        self.init_replay()
+        if len(action) > 0:
+            self.last_pid = self.acting_player_position
 
-    def game_done(self):
-        if (
-            len(self.info_sets["landlord"].player_hand_cards) == 0
-            or len(self.info_sets["landlord_up"].player_hand_cards) == 0
-            or len(self.info_sets["landlord_down"].player_hand_cards) == 0
-        ):
-            # if one of the three players discards his hand,
-            # then game is over.
-            self.compute_player_utility()
-            self.update_num_wins_scores()
+        if game_utils.is_bomb(action):
+            self.bomb_num += 1
 
-            self.game_over = True
+        self.last_move_dict[self.acting_player_position] = action.copy()
 
-            # save replay
-            import random
-            from configs import config
+        self.card_play_action_seq.append(action)
+        self._update_acting_player_hand_cards(action)
 
-            if random.random() < config.exp_config.save_replay_rate:
-                self.save_replay()
+        self.played_cards[self.acting_player_position] += action
 
-            # summary
-            from utils import flow_utils
-            from utils.flow_utils import flow
+        if self.acting_player_position == "landlord" and len(action) > 0 and len(self.three_landlord_cards) > 0:
+            for card in action:
+                if len(self.three_landlord_cards) > 0:
+                    if card in self.three_landlord_cards:
+                        self.three_landlord_cards.remove(card)
+                else:
+                    break
 
-            players = [p.name for _, p in sorted(self.players.items())]
-            player_info = "_".join(players)
+        self.game_done()
+        if not self.game_over:
+            self._get_acting_player_position()
+            self.game_infoset = self._get_infoset()
 
-            summary = {
-                f"WIN/{player_info}": self.winner == "landlord",
-                f"SCORE/{player_info}": self.num_scores["landlord"],
-            }
-
-            if len(set(players)) > 1:
-                assert "Ours" in players
-                summary.update(
-                    {
-                        f"WIN/Ours": (self.players["landlord"].name == "Ours") == (self.winner == "landlord"),
-                        f"SCORE/Ours": self.num_scores["landlord"]
-                        * (1 if self.players["landlord"].name == "Ours" else -1),
-                    }
-                )
-
-            flow_utils.merge_scalar(summary)
-
-    @staticmethod
-    def convert_replay_card(card, color):
-        card = EnvCard2RealCard[card].replace("10", "T").replace("X", "BJ").replace("D", "RJ")
-        if len(card) == 1:
-            card = ("D", "C", "H", "S")[color] + card
-        return card
+    def done(self):
+        for player in self.players.values():
+            if hasattr(player, "done"):
+                player.done(self.game_infoset, self.winner)
 
     def init_replay(self):
         self.replay_info = {}
@@ -167,7 +134,7 @@ class GameEnv(object):
         landlord_card = deepcopy(self.replay_info["init"]["landlord"])
         self.replay_info["threeLandlordCards"] = " ".join(
             [
-                self.convert_replay_card(card, landlord_card[card].pop())
+                game_utils.convert_replay_card(card, landlord_card[card].pop())
                 for card in self.game_infoset.three_landlord_cards
             ]
         )
@@ -185,7 +152,7 @@ class GameEnv(object):
 
             init_cards = []
             for card, colors in self.replay_info["init"][position].items():
-                init_cards.extend([self.convert_replay_card(card, color) for color in colors])
+                init_cards.extend([game_utils.convert_replay_card(card, color) for color in colors])
             self.replay_info.setdefault("initHands", []).append(" ".join(init_cards))
 
         from copy import deepcopy
@@ -194,7 +161,7 @@ class GameEnv(object):
         assert len(self.card_play_action_seq) == len(self.values)
         for i, (move, value) in enumerate(zip(self.card_play_action_seq, self.values)):
             position = ("landlord", "landlord_down", "landlord_up")[i % 3]
-            move = " ".join([self.convert_replay_card(m, position2init[position][m].pop()) for m in move])
+            move = " ".join([game_utils.convert_replay_card(m, position2init[position][m].pop()) for m in move])
             move = "pass" if move == "" else move
             self.replay_info.setdefault("moveHistory", []).append(
                 {
@@ -205,130 +172,12 @@ class GameEnv(object):
             )
         del self.replay_info["init"]
 
-        import os
-        import json
-        import time
-        from utils import flow_utils
-
         replay_dir = os.path.join(flow_utils.log_dir, "replays")
         os.makedirs(replay_dir) if not os.path.exists(replay_dir) else None
         replay_file = os.path.join(replay_dir, f"{int(time.time() * 1e9)}.json")
         with open(replay_file, "w+") as f:
             json.dump(self.replay_info, f)
         print(f"save replay in {replay_file}")
-
-    def compute_player_utility(self):
-
-        if len(self.info_sets["landlord"].player_hand_cards) == 0:
-            self.player_utility_dict = {"landlord": 2, "farmer": -1}
-        else:
-            self.player_utility_dict = {"landlord": -2, "farmer": 1}
-
-    def update_num_wins_scores(self):
-        for pos, utility in self.player_utility_dict.items():
-            base_score = 2 if pos == "landlord" else 1
-            if utility > 0:
-                self.num_wins[pos] += 1
-                self.winner = pos
-                self.num_scores[pos] += base_score * (2**self.bomb_num)
-            else:
-                self.num_scores[pos] -= base_score * (2**self.bomb_num)
-
-    def get_winner(self):
-        return self.winner
-
-    def get_bomb_num(self):
-        return self.bomb_num
-
-    def step(self):
-        action, value = self.players[self.acting_player_position].act(self.game_infoset)
-        assert action in self.game_infoset.legal_actions
-        self.values.append(value)
-
-        if len(action) > 0:
-            self.last_pid = self.acting_player_position
-
-        if action in bombs:
-            self.bomb_num += 1
-
-        self.last_move_dict[self.acting_player_position] = action.copy()
-
-        self.card_play_action_seq.append(action)
-        self.update_acting_player_hand_cards(action)
-
-        self.played_cards[self.acting_player_position] += action
-
-        if self.acting_player_position == "landlord" and len(action) > 0 and len(self.three_landlord_cards) > 0:
-            for card in action:
-                if len(self.three_landlord_cards) > 0:
-                    if card in self.three_landlord_cards:
-                        self.three_landlord_cards.remove(card)
-                else:
-                    break
-
-        self.game_done()
-        if not self.game_over:
-            self.get_acting_player_position()
-            self.game_infoset = self.get_infoset()
-
-    def done(self):
-        for player in self.players.values():
-            if hasattr(player, "done"):
-                player.done(self.game_infoset, self.winner)
-
-    def get_last_move(self):
-        last_move = []
-        if len(self.card_play_action_seq) != 0:
-            if len(self.card_play_action_seq[-1]) == 0:
-                last_move = self.card_play_action_seq[-2]
-            else:
-                last_move = self.card_play_action_seq[-1]
-
-        return last_move
-
-    def get_last_two_moves(self):
-        last_two_moves = [[], []]
-        for card in self.card_play_action_seq[-2:]:
-            last_two_moves.insert(0, card)
-            last_two_moves = last_two_moves[:2]
-        return last_two_moves
-
-    def get_acting_player_position(self):
-        if self.acting_player_position is None:
-            self.acting_player_position = "landlord"
-
-        else:
-            if self.acting_player_position == "landlord":
-                self.acting_player_position = "landlord_down"
-
-            elif self.acting_player_position == "landlord_down":
-                self.acting_player_position = "landlord_up"
-
-            else:
-                self.acting_player_position = "landlord"
-
-        return self.acting_player_position
-
-    def update_acting_player_hand_cards(self, action):
-        if action != []:
-            for card in action:
-                self.info_sets[self.acting_player_position].player_hand_cards.remove(card)
-            self.info_sets[self.acting_player_position].player_hand_cards.sort()
-
-    def get_legal_card_play_actions(self):
-        player_hand_cards = self.info_sets[self.acting_player_position].player_hand_cards
-
-        action_sequence = self.card_play_action_seq
-
-        rival_move = []
-        if len(action_sequence) != 0:
-            if len(action_sequence[-1]) == 0:
-                rival_move = action_sequence[-2]
-            else:
-                rival_move = action_sequence[-1]
-
-        moves = self.get_legal_card_play_actions_static(player_hand_cards, rival_move)
-        return moves
 
     @staticmethod
     def get_legal_card_play_actions_static(player_hand_cards, rival_move):
@@ -407,52 +256,131 @@ class GameEnv(object):
             m.sort()
 
         # remove repeat moves.
-        moves = GameEnv.rm_repeat(moves)
+        moves = game_utils.rm_repeat(moves)
 
         return moves
 
-    @staticmethod
-    def rm_repeat(moves):
-        moves = [tuple(m) for m in moves]
-        moves = [list(m) for m in set(moves)]
-        moves = sorted(moves, key=lambda m: len(m))
-        return moves
+    def game_done(self):
+        if (
+            len(self.info_sets["landlord"].player_hand_cards) == 0
+            or len(self.info_sets["landlord_up"].player_hand_cards) == 0
+            or len(self.info_sets["landlord_down"].player_hand_cards) == 0
+        ):
+            # if one of the three players discards his hand,
+            # then game is over.
+            self._compute_player_utility()
+            self._update_num_wins_scores()
 
-    def reset(self):
-        self.card_play_action_seq = []
+            self.game_over = True
 
-        self.three_landlord_cards = None
-        self.game_over = False
+            # save replay
+            if random.random() < config.exp_config.save_replay_rate:
+                self.save_replay()
 
-        self.acting_player_position = None
-        self.player_utility_dict = None
+            # summary
+            self._update_flow_summary()
 
-        self.last_move_dict = {"landlord": [], "landlord_up": [], "landlord_down": []}
+    def _update_flow_summary(self):
+        players = [p.name for _, p in sorted(self.players.items())]
+        player_info = "_".join(players)
 
-        self.played_cards = {"landlord": [], "landlord_up": [], "landlord_down": []}
-
-        self.last_move = []
-        self.last_two_moves = []
-
-        self.info_sets = {
-            "landlord": InfoSet("landlord"),
-            "landlord_up": InfoSet("landlord_up"),
-            "landlord_down": InfoSet("landlord_down"),
+        summary = {
+            f"WIN/{player_info}": self.winner == "landlord",
+            f"SCORE/{player_info}": self.num_scores["landlord"],
         }
 
-        self.bomb_num = 0
-        self.last_pid = "landlord"
+        if len(set(players)) > 1:
+            assert "Ours" in players
+            summary.update(
+                {
+                    f"WIN/Ours": (self.players["landlord"].name == "Ours") == (self.winner == "landlord"),
+                    f"SCORE/Ours": self.num_scores["landlord"]
+                    * (1 if self.players["landlord"].name == "Ours" else -1),
+                }
+            )
 
-    def get_infoset(self):
+        flow_utils.merge_scalar(summary)
+
+    def _compute_player_utility(self):
+        if len(self.info_sets["landlord"].player_hand_cards) == 0:
+            self.player_utility_dict = {"landlord": 2, "farmer": -1}
+        else:
+            self.player_utility_dict = {"landlord": -2, "farmer": 1}
+
+    def _update_num_wins_scores(self):
+        for pos, utility in self.player_utility_dict.items():
+            base_score = 2 if pos == "landlord" else 1
+            if utility > 0:
+                self.num_wins[pos] += 1
+                self.winner = pos
+                self.num_scores[pos] += base_score * (2**self.bomb_num)
+            else:
+                self.num_scores[pos] -= base_score * (2**self.bomb_num)
+
+    def _get_last_move(self):
+        last_move = []
+        if len(self.card_play_action_seq) != 0:
+            if len(self.card_play_action_seq[-1]) == 0:
+                last_move = self.card_play_action_seq[-2]
+            else:
+                last_move = self.card_play_action_seq[-1]
+
+        return last_move
+
+    def _get_last_two_moves(self):
+        last_two_moves = [[], []]
+        for card in self.card_play_action_seq[-2:]:
+            last_two_moves.insert(0, card)
+            last_two_moves = last_two_moves[:2]
+        return last_two_moves
+
+    def _get_acting_player_position(self):
+        if self.acting_player_position is None:
+            self.acting_player_position = "landlord"
+
+        else:
+            if self.acting_player_position == "landlord":
+                self.acting_player_position = "landlord_down"
+
+            elif self.acting_player_position == "landlord_down":
+                self.acting_player_position = "landlord_up"
+
+            else:
+                self.acting_player_position = "landlord"
+
+        return self.acting_player_position
+
+    def _update_acting_player_hand_cards(self, action):
+        if action != []:
+            for card in action:
+                self.info_sets[self.acting_player_position].player_hand_cards.remove(card)
+            self.info_sets[self.acting_player_position].player_hand_cards.sort()
+
+    def _get_legal_card_play_actions(self):
+        player_hand_cards = self.info_sets[self.acting_player_position].player_hand_cards
+
+        action_sequence = self.card_play_action_seq
+
+        rival_move = []
+        if len(action_sequence) != 0:
+            if len(action_sequence[-1]) == 0:
+                rival_move = action_sequence[-2]
+            else:
+                rival_move = action_sequence[-1]
+
+        moves = self.get_legal_card_play_actions_static(player_hand_cards, rival_move)
+        return moves
+
+    def _get_infoset(self):
         self.info_sets[self.acting_player_position].last_pid = self.last_pid
 
-        self.info_sets[self.acting_player_position].legal_actions = self.get_legal_card_play_actions()
+        self.info_sets[self.acting_player_position].legal_actions = self._get_legal_card_play_actions()
 
         self.info_sets[self.acting_player_position].bomb_num = self.bomb_num
 
-        self.info_sets[self.acting_player_position].last_move = self.get_last_move()
+        self.info_sets[self.acting_player_position].last_move = self._get_last_move()
 
-        self.info_sets[self.acting_player_position].last_two_moves = self.get_last_two_moves()
+        self.info_sets[self.acting_player_position].last_two_moves = self._get_last_two_moves()
 
         self.info_sets[self.acting_player_position].last_move_dict = self.last_move_dict
 
@@ -487,11 +415,11 @@ class InfoSet(object):
     def __init__(self, player_position):
         # The player position, i.e., landlord, landlord_down, or landlord_up
         self.player_position = player_position
-        # The hand cands of the current player. A list.
+        # The hand cards of the current player. A list.
         self.player_hand_cards = None
         # The number of cards left for each player. It is a dict with str-->int
         self.num_cards_left_dict = None
-        # The three landload cards. A list.
+        # The three landlord cards. A list.
         self.three_landlord_cards = None
         # The historical moves. It is a list of list
         self.card_play_action_seq = None
@@ -503,11 +431,12 @@ class InfoSet(object):
         self.last_move = None
         # The most recent two moves
         self.last_two_moves = None
-        # The last moves for all the postions
+        # The last moves for all the positions
         self.last_move_dict = None
-        # The played cands so far. It is a list.
+        # The played cards so far. It is a list.
         self.played_cards = None
         # The hand cards of all the players. It is a dict.
+        # (This is cheating info and it should not be used for agent policy.)
         self.all_handcards = None
         # Last player position that plays a valid move, i.e., not `pass`
         self.last_pid = None
