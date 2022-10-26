@@ -2,7 +2,8 @@ import os
 import time
 
 import torch
-from ai.actions import ACTION_CONFIG
+from ai.actions import BID_ACTION_CONFIG
+from ai.actions import PLAY_ACTION_CONFIG
 from ai.network import Network
 from configs import config
 from torch.distributions import Categorical
@@ -96,7 +97,8 @@ class FlowModel(flow.Model):
         entropys = {}
         log_ratio = 0
 
-        for action_name in ACTION_CONFIG:
+        action_config = list(BID_ACTION_CONFIG.keys()) + list(PLAY_ACTION_CONFIG.keys())
+        for action_name in action_config:
             valid_b = post_outputs[action_name][const.valid]
             action_b = outputs_b[action_name][const.action]
 

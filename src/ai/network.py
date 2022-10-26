@@ -1,6 +1,7 @@
 """A neural network mapping state to action and value."""
 import torch
-from ai.actions import ACTION_CONFIG
+from ai.actions import BID_ACTION_CONFIG
+from ai.actions import PLAY_ACTION_CONFIG
 from ai.features import FEATURE_CONFIG
 from torch.distributions import Categorical
 from utils import const
@@ -58,22 +59,25 @@ class Network(torch.nn.Module):
         )
 
         # action
-        self.action_heads = torch.nn.ModuleDict(
+        self.bid_action_head = torch.nn.Sequential(
+            residual_linear(F), residual_linear(F), torch.nn.Linear(F, len(BID_ACTION_CONFIG[const.bid]))
+        )
+        self.play_action_heads = torch.nn.ModuleDict(
             {
                 action_name: torch.nn.Sequential(
                     residual_linear(F), residual_linear(F), torch.nn.Linear(F, len(action_options))
                 )
-                for action_name, action_options in ACTION_CONFIG.items()
+                for action_name, action_options in PLAY_ACTION_CONFIG.items()
             }
         )
-        self.action_embeddings = torch.nn.ModuleDict(
+        self.play_action_embeddings = torch.nn.ModuleDict(
             {
                 action_name: torch.nn.Embedding(len(action_options), F)
-                for action_name, action_options in ACTION_CONFIG.items()
+                for action_name, action_options in PLAY_ACTION_CONFIG.items()
             }
         )
 
-    def forward(self, obs, outputs_b=None):
+    def forward(self, obs, outputs_b=None, argmax=False):
         outputs = {}
 
         # encode
@@ -89,12 +93,29 @@ class Network(torch.nn.Module):
         value = self.value_head(feature)
         outputs[const.value] = value
 
-        # autoregressive actions
+        # bid actions
+        bid_logits = self.bid_action_head(feature)
+
+        # mask
+        mask = obs[const.bid_mask]
+        bid_logits = bid_logits - (1 - mask) * 1e12
+        outputs[const.bid] = {const.logits: bid_logits}
+
+        # sample
+        bid_dist = Categorical(logits=bid_logits)
+        if argmax:
+            assert outputs_b is None
+            bid = bid_logits.argmax()
+        else:
+            bid = outputs_b[const.bid][const.action] if outputs_b else bid_dist.sample()
+        outputs[const.bid].update({const.action: bid})
+
+        # autoregressive play actions
         B = feature.size(0)
-        mask = obs[const.mask]
-        for action_name in ACTION_CONFIG:
+        mask = obs[const.play_mask]
+        for action_name in PLAY_ACTION_CONFIG:
             # decode
-            action_logits = self.action_heads[action_name](feature)
+            action_logits = self.play_action_heads[action_name](feature)
 
             # mask
             action_mask = mask.flatten(2).any(-1).float() if len(mask.size()) > 2 else mask
@@ -103,11 +124,15 @@ class Network(torch.nn.Module):
 
             # sample
             action_dist = Categorical(logits=action_logits)
-            action = outputs_b[action_name][const.action] if outputs_b else action_dist.sample()
+            if argmax:
+                assert outputs_b is None
+                action = action_logits.argmax()
+            else:
+                action = outputs_b[action_name][const.action] if outputs_b else action_dist.sample()
             outputs[action_name].update({const.action: action})
 
             # update
-            feature = feature + self.action_embeddings[action_name](action)
+            feature = feature + self.play_action_embeddings[action_name](action)
             mask = mask[range(B), action]
 
         return outputs

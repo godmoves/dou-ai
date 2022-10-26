@@ -27,19 +27,17 @@ class SimEnv:
 
         return obs
 
-    def step(self, num, card, value=None):
-        assert (num, card) in self.legal_action
+    def step(self, action, value=None):
+        assert action in self.legal_action
 
         if value is not None:
             self.value = value
 
-        if num == 0:
-            self._obs = self._env.step(self.selected.copy(), self.value)
-            self.value = 0
-            self.selected.clear()
+        if self._obs.infoset.is_bid_phase:
+            self._step_bid_action(action, value=self.value)
         else:
-            self.selected.extend([card] * num)
-            self.selected.sort()
+            self._step_play_action(action, value=self.value)
+
         return self.get_obs()
 
     def get_obs(self) -> Observation:
@@ -57,11 +55,35 @@ class SimEnv:
             and obs.winner is None
             and random.random() < config.exp_config.skip_unnecessary_obs_rate
         ):  # NOTE: train value-prediction !
-            return self.step(*obs.sim_obs.legal_actions[0])
+            return self.step(obs.sim_obs.legal_actions[0])
 
         return obs
 
     def get_legal_actions(self):
+        if self._obs.infoset.is_bid_phase:
+            return self._get_bid_legal_actions()
+        else:
+            return self._get_play_legal_actions()
+
+    def _step_bid_action(self, action, value):
+        bid = action
+        self._obs = self._env.step([bid], value)
+
+    def _step_play_action(self, action, value):
+        num, card = action
+
+        if num == 0:
+            self._obs = self._env.step(self.selected.copy(), value)
+            self.value = 0
+            self.selected.clear()
+        else:
+            self.selected.extend([card] * num)
+            self.selected.sort()
+
+    def _get_bid_legal_actions(self):
+        return [a[0] for a in self._obs.infoset.legal_actions]
+
+    def _get_play_legal_actions(self):
         results = set()
         for action in self._obs.infoset.legal_actions:
             if action == self.selected:
@@ -83,7 +105,7 @@ class SimEnv:
 
 
 def small_test():
-    from envs.game import EnvCard2RealCard
+    from envs.game_utils import EnvCard2RealCard
 
     env = SimEnv()
     obs = env.reset(evaluation=True)
