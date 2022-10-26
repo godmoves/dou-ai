@@ -5,7 +5,6 @@ if __name__ == "__main__":
     from utils import config_utils
     from configs import config
 
-    config.exp_config.save_replay_rate = 1
     config_utils.save_config()
     env = FlowEnv.new()
     model = FlowModel()

@@ -4,6 +4,8 @@ import os
 import pickle
 import sys
 
+import torch
+
 from envs.game import GameEnv
 from evaluations import agent_list
 from tqdm import tqdm
@@ -15,10 +17,17 @@ stdout = sys.stdout
 sys.stdout = open("/dev/null", "w")
 flow.print = lambda s, *args, **kwargs: None
 
+# speed up NN forward
+torch.set_num_threads(1)
 
-def mp_simulate(card_play_data_list, agents, q):
+
+def mp_simulate(card_play_data_list, agents, q, use_bid):
     agent2players = {}
     for agent in agents:
+        agent2players[agent] = {
+            position: agent_list.get_agent(agent, position) for position in ["landlord", "landlord_up", "landlord_down"]
+        }
+    for agent in ["local_adp", "dummy"]:
         agent2players[agent] = {
             position: agent_list.get_agent(agent, position) for position in ["landlord", "landlord_up", "landlord_down"]
         }
@@ -30,6 +39,15 @@ def mp_simulate(card_play_data_list, agents, q):
                 position: agent2players[agents[flag + int(position == "landlord")]][position]
                 for position in ["landlord", "landlord_up", "landlord_down"]
             }
+            if use_bid:
+                players.update({
+                    order: agent2players["local_adp"]["landlord"] for order in ["first", "second", "third"]
+                })
+            else:
+                players.update({
+                    order: agent2players["dummy"]["landlord"] for order in ["first", "second", "third"]
+                })
+                players["first"].set_action([3], 0)
 
             env = GameEnv(players)
             env.card_play_init(copy.deepcopy(card_play_data))
@@ -52,10 +70,10 @@ def data_allocation_per_worker(card_play_data_list, num_workers):
     return card_play_data_list_each_worker
 
 
-def evaluate(agents, num_workers):
+def evaluate(agents, num_workers, use_bid):
     print(agents, file=stdout)
 
-    with open("/cephfs/doudizhu/evaluation/eval_data.pkl", "rb") as f:
+    with open("/cephfs/doudizhu/evaluation/eval_data_bid.pkl", "rb") as f:
         card_play_data_list = pickle.load(f)
 
     # multiprocess running
@@ -63,7 +81,7 @@ def evaluate(agents, num_workers):
     q = ctx.SimpleQueue()
     processes = []
     for card_play_data in data_allocation_per_worker(card_play_data_list, num_workers):
-        p = ctx.Process(target=mp_simulate, args=(card_play_data, agents, q))
+        p = ctx.Process(target=mp_simulate, args=(card_play_data, agents, q, use_bid))
         p.start()
         processes.append(p)
 
@@ -76,17 +94,15 @@ def evaluate(agents, num_workers):
         agent0_wins += result[0]
         agent0_scores += result[1]
 
-        tqdm_range.set_postfix({"WP": f"{agent0_wins / i:.2f}", "ADP": f"{agent0_scores / i:.2f}"})
+        tqdm_range.set_postfix({"WP": f"{agent0_wins / i:.4f}", "ADP": f"{agent0_scores / i:.4f}"})
 
 
 if __name__ == "__main__":
     # disable gpu
     os.environ["CUDA_VISIBLE_DEVICES"] = ""
 
-    # specify our_model_dir
-    os.environ["OUR_MODEL_DIR"] = "/cephfs/doudizhu/logs/exp.1662350281249893261/appo_checkpoint/learner_cid_0"
-
     evaluate(
-        agents=["our", "douzero_adp"],
-        num_workers=8,
+        agents=["local_adp", "douzero_adp"],
+        num_workers=30,
+        use_bid=True
     )
