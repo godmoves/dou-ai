@@ -2,7 +2,10 @@
 import collections
 
 import numpy as np
-from envs.game import EnvCard2RealCard
+
+from envs.move_generator import MovesGener
+from envs.move_detector import get_move_type
+from envs.game_utils import EnvCard2RealCard
 from envs.sim_env import Observation
 from utils import const
 from utils import flow_utils
@@ -12,8 +15,8 @@ from utils import math_utils
 FEATURE_CONFIG = {
     # Format: feature_name, feature_dim
     const.cards: 57,
-    const.players: 41,
-    const.common: 3,
+    const.players: 49,
+    const.common: 8,
 }
 
 
@@ -37,13 +40,17 @@ def obs2input(obs: Observation, cache: dict):
     Returns:
         a dict from agent to its network inputs.
     """
-    positions = (const.landlord, const.landlord_down, const.landlord_up)
+    orders = [const.first, const.second, const.third]
+    roles = [const.landlord, const.landlord_down, const.landlord_up]
+    all_positions = tuple(orders + roles)
+    if obs.infoset.is_bid_phase:
+        positions = tuple(orders)
+    else:
+        positions = tuple(roles)
+
     agent = obs.infoset.player_position
     agent_up = positions[(positions.index(agent) - 1) % 3]
     agent_down = positions[(positions.index(agent) + 1) % 3]
-
-    from envs.move_generator import MovesGener
-    from envs.move_detector import get_move_type
 
     gen = MovesGener(obs.infoset.player_hand_cards)
     solo_chain = set(sum(gen.gen_type_8_serial_single(5), []))
@@ -90,39 +97,53 @@ def obs2input(obs: Observation, cache: dict):
     for i, position in enumerate((agent, agent_up, agent_down)):
         num_cards_left = obs.infoset.num_cards_left_dict[position]
         last_move = obs.infoset.last_move_dict[position]
+        bid_score = obs.infoset.bid_score_dict[position]
         players.append(
             [
-                # 玩家的位置和身份
+                # player relative position
                 *one_hot(i, range(3)),
-                *one_hot(position, positions),
+                # player game positon (first/second/third or landlord/_up/_down)
+                *one_hot(position, all_positions),
                 # num of cards left
                 *one_hot(num_cards_left, range(1, 21)),
                 # type of last_move
                 *one_hot(get_move_type(last_move)["type"], range(15)),
+                # last bid score, -1 for not bid
+                *one_hot(bid_score, range(-1, 4)),
             ]
         )
 
+    max_bid_score = max(obs.infoset.bid_action_seq) if obs.infoset.bid_action_seq else -1
     common = [
         [
             # helper
             boss,
             rocket,
             len(boom),
+            *one_hot(max_bid_score, range(-1, 4))
         ]
     ]
 
-    # mask
-    from ai.actions import ACTION_CONFIG
+    # Valid action mask.
+    from ai.actions import PLAY_ACTION_CONFIG
+    from ai.actions import BID_ACTION_CONFIG
 
-    mask = np.zeros([len(action_options) for action_options in ACTION_CONFIG.values()])
-    for num, card in obs.sim_obs.legal_actions:
-        mask[ACTION_CONFIG[const.num].index(num)][ACTION_CONFIG[const.card].index(card)] = 1
+    bid_mask = np.zeros([len(action_options) for action_options in BID_ACTION_CONFIG.values()])
+    play_mask = np.zeros([len(action_options) for action_options in PLAY_ACTION_CONFIG.values()])
+    if obs.infoset.is_bid_phase:
+        for bid in obs.sim_obs.legal_actions:
+            bid_mask[bid] = 1
+    else:
+        for num, card in obs.sim_obs.legal_actions:
+            play_mask[PLAY_ACTION_CONFIG[const.num].index(num)][PLAY_ACTION_CONFIG[const.card].index(card)] = 1
 
     features = {
         const.cards: cards,
         const.players: players,
         const.common: common,
-        const.mask: mask,
+        const.bid_mask: bid_mask,
+        const.play_mask: play_mask,
     }
 
-    return {agent: math_utils.deep_numpy(features, dtype=np.float32)}
+    agent_order = obs.infoset.player_order
+    return {agent_order: math_utils.deep_numpy(features, dtype=np.float32)}

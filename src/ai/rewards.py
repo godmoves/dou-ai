@@ -18,7 +18,15 @@ def obs2reward_done(obs: Observation, cache: dict):
         agent2done: dict from agent to whether it has done.
     """
     winner = obs.winner
-    if winner:
+    if winner == const.draw:
+        agent2reward = {
+            const.first: 0,
+            const.second: 0,
+            const.third: 0,
+        }
+        agent2done = {k: True for k in agent2reward}
+        flow_utils.merge_scalar({f"REWARD/{k}": v for k, v in agent2reward.items()})
+    elif winner:
         agent2reward = {
             const.landlord: 1,
             const.landlord_up: -0.5,
@@ -27,11 +35,14 @@ def obs2reward_done(obs: Observation, cache: dict):
         if winner != const.landlord:
             agent2reward = {k: -v for k, v in agent2reward.items()}
 
+        # Map positon to order to match agent name.
+        agent2reward = {obs.infoset.player_position_to_order[k]: v for k, v in agent2reward.items()}
+
         agent2done = {k: True for k in agent2reward}
         flow_utils.merge_scalar({f"REWARD/{k}": v for k, v in agent2reward.items()})
     else:
-        agent = obs.infoset.player_position
-        agent2reward = {agent: 0}
+        agent_order = obs.infoset.player_order
+        agent2reward = {agent_order: 0}
         agent2done = {k: False for k in agent2reward}
 
     return agent2reward, agent2done

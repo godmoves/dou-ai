@@ -4,6 +4,8 @@ from dataclasses import dataclass
 import numpy as np
 from envs.game import GameEnv
 from envs.game import InfoSet
+from utils import flow_utils
+
 
 deck = []
 for i in range(3, 15):
@@ -37,6 +39,9 @@ class Env:
         from evaluations import agent_list
 
         self.selfplay_players = {
+            "first": DummyAgent("first"),
+            "second": DummyAgent("second"),
+            "third": DummyAgent("third"),
             "landlord": DummyAgent("landlord"),
             "landlord_up": DummyAgent("landlord_up"),
             "landlord_down": DummyAgent("landlord_down"),
@@ -44,11 +49,17 @@ class Env:
 
         self.evaluation_players = [
             {
+                "first": agent_list.get_agent("random", "first"),
+                "second": agent_list.get_agent("random", "second"),
+                "third": agent_list.get_agent("random", "third"),
                 "landlord": DummyAgent("landlord"),
                 "landlord_up": agent_list.get_agent("douzero_adp", "landlord_up"),
                 "landlord_down": agent_list.get_agent("douzero_adp", "landlord_down"),
             },
             {
+                "first": agent_list.get_agent("random", "first"),
+                "second": agent_list.get_agent("random", "second"),
+                "third": agent_list.get_agent("random", "third"),
                 "landlord": agent_list.get_agent("douzero_adp", "landlord"),
                 "landlord_up": DummyAgent("landlord_up"),
                 "landlord_down": DummyAgent("landlord_down"),
@@ -59,6 +70,7 @@ class Env:
         self._env = GameEnv(self.players)
 
     def reset(self, evaluation=False) -> Observation:
+        # Be careful about the update of dict.
         if evaluation:
             self.players.update(random.choice(self.evaluation_players))
         else:
@@ -70,10 +82,10 @@ class Env:
         _deck = deck.copy()
         np.random.shuffle(_deck)
         card_play_data = {
-            "landlord": _deck[:20],
-            "landlord_up": _deck[20:37],
-            "landlord_down": _deck[37:54],
-            "three_landlord_cards": _deck[17:20],
+            "first": _deck[3:20],
+            "second": _deck[20:37],
+            "third": _deck[37:54],
+            "three_landlord_cards": _deck[0:3],
         }
         for key in card_play_data:
             card_play_data[key].sort()
@@ -89,10 +101,8 @@ class Env:
         return self.get_obs()
 
     def get_obs(self) -> Observation:
-        while type(self.players[self._env.acting_player_position]) is not DummyAgent and not self._env.game_over:
+        while not self._env.game_over and not isinstance(self.players[self._env.acting_player_position], DummyAgent):
             self._env.step()
-
-        from utils import flow_utils
 
         flow_utils.merge_adder({"COUNTER/env_step": 1})
 
@@ -103,14 +113,14 @@ class Env:
 
 
 class DummyAgent(object):
-    def __init__(self, position):
+    def __init__(self, position, name="Ours"):
         self.position = position
         self.action = None
         self.value = None
-        self.name = "Ours"
+        self.name = name
 
     def act(self, infoset):
-        assert self.action in infoset.legal_actions
+        assert self.action in infoset.legal_actions, "{} not in {}".format(self.action, infoset.legal_actions)
         return self.action, self.value
 
     def set_action(self, action, value):
@@ -119,7 +129,7 @@ class DummyAgent(object):
 
 
 def small_test():
-    from envs.game import EnvCard2RealCard
+    from envs.game_utils import EnvCard2RealCard
 
     env = Env()
     obs = env.reset(evaluation=True)
