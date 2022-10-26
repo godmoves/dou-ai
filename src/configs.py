@@ -9,11 +9,25 @@ class AlgoConfig:
     kl_coeff = 0.0
 
 
+class OnlineConfig:
+    def __init__(self) -> None:
+        self.config = None
+        self._reload()
+
+    def _reload(self):
+        import pytoml as toml
+        import os
+        BASE_DIR = os.path.abspath(os.path.dirname(__file__))
+        CONFIG_DIR = os.path.join(BASE_DIR, "../config")
+        config_path = os.path.join(CONFIG_DIR, "online.toml")
+        with open(config_path, "rb") as config:
+            self.config = toml.load(config)
+
+
 class ExpConfig:
-    save_replay_rate = 0.0
     base_log_dir = "/cephfs/doudizhu/logs/exp"
     load_model = None
-    # load_model = ('/cephfs/doudizhu/logs/exp.xxx/appo_checkpoint/learner_cid_0', None)
+    # load_model = ('/cephfs/doudizhu/logs/exp.1664010087384711406/appo_checkpoint/learner_cid_0', None)
 
     learner_per_gpu_ip = 2
     predictor_per_gpu_ip = 2
@@ -23,7 +37,7 @@ class ExpConfig:
 
     max_data_reuse = 0
     replay_size = 1
-    replay_per_batch = 5120 // replay_size
+    replay_per_batch = 10000 // replay_size
     fragment_size = 8
     # NOTE: the actual batch size for one GPU is: replay_size * replay_per_batch
 
