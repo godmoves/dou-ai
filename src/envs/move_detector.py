@@ -2,8 +2,9 @@ import collections
 
 from envs.game_utils import *
 
-# check if move is a continuous sequence
+
 def is_continuous_seq(move):
+    # check if move is a continuous sequence
     i = 0
     while i < len(move) - 1:
         if move[i + 1] - move[i] != 1:
@@ -12,8 +13,8 @@ def is_continuous_seq(move):
     return True
 
 
-# return the type of the move
 def get_move_type(move):
+    # return the type of the move
     move_size = len(move)
     move_dict = collections.Counter(move)
 
@@ -105,10 +106,12 @@ def get_move_type(move):
             if len(serial_3) == len(pair) and len(move_dict) == len(serial_3) * 2:
                 return {"type": TYPE_12_SERIAL_3_2, "rank": serial_3[0], "len": len(serial_3)}
 
-        if len(serial_3) in (4, 5, 6):
+        elif len(serial_3) in (4, 5, 6):
             if is_continuous_seq(serial_3[1:]):
-                return {"type": TYPE_11_SERIAL_3_1, "rank": serial_3[1], "len": len(serial_3) - 1}
+                if len(serial_3) - 1 == 3 + len(single) + len(pair) * 2:
+                    return {"type": TYPE_11_SERIAL_3_1, "rank": serial_3[1], "len": len(serial_3) - 1}
             if is_continuous_seq(serial_3[:-1]):
-                return {"type": TYPE_11_SERIAL_3_1, "rank": serial_3[0], "len": len(serial_3) - 1}
+                if len(serial_3) - 1 == 3 + len(single) + len(pair) * 2:
+                    return {"type": TYPE_11_SERIAL_3_1, "rank": serial_3[0], "len": len(serial_3) - 1}
 
     return {"type": TYPE_15_WRONG}
