@@ -1,10 +1,8 @@
-import random
 import os
 import json
 import time
 from copy import deepcopy
 
-from configs import config
 from envs import move_detector as md
 from envs import move_selector as ms
 from envs import game_utils
@@ -38,6 +36,7 @@ class GameEnv(object):
 
         self.acting_player_position = None
         self.winner = None
+        self.landlord_score = None
 
         self.three_landlord_cards = None
         self.bid_action_seq = []
@@ -109,6 +108,7 @@ class GameEnv(object):
 
         self.acting_player_position = None
         self.winner = None
+        self.landlord_score = None
 
         self.three_landlord_cards = None
         self.bid_action_seq = []
@@ -451,10 +451,12 @@ class GameEnv(object):
             if bid_game_done:
                 self.winner = "draw"
             else:
-                if self._get_landlord_score() > 0:
+                if len(self.info_sets["landlord"].player_hand_cards) == 0:
                     self.winner = "landlord"
                 else:
                     self.winner = "farmer"
+            # update landlord score after the winner is determined
+            self.landlord_score = self._get_landlord_score()
 
             # update flow summary
             self._update_flow_summary()
@@ -510,11 +512,12 @@ class GameEnv(object):
 
     def _get_landlord_score(self):
         assert self.game_over is True, "Try to get score for not finished game."
+        assert self.winner is not None, "Try to get score for game without winner."
 
         # Whether the winner is landlord.
         sign = 1 if self.winner == "landlord" else -1
         # Base score decided by bidding, it will be 0 if the game is a draw.
-        score = max(self.bid_action_seq) if self.bid_action_seq else 1
+        score = max(self.bid_action_seq) if self.bid_action_seq else 0
         # Landlord wins or loses score for each farmer.
         score *= 2
         # Each bomb will double the score.

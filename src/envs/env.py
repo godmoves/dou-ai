@@ -28,8 +28,8 @@ class Observation:
     infoset: InfoSet
     # winner of the game (None: game not over)
     winner: str = None
-    # players' score
-    player2score: str = None
+    # landlord score with sign
+    landlord_score: int = None
     # sim_env observation
     sim_obs: SimObservation = None
 
@@ -109,6 +109,7 @@ class Env:
         return Observation(
             infoset=self._env.game_infoset,
             winner=self._env.winner if self._env.game_over else None,
+            landlord_score=self._env.landlord_score,
         )
 
 

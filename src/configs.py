@@ -45,6 +45,8 @@ class ExpConfig:
     evaluation_rate = 0.01
     # the rate of skipping unnecessary obs (with only one legal action) in sim_env
     skip_unnecessary_obs_rate = 0.99
+    # reward type, wp or adp
+    reward_type = "wp"
 
 
 class Config:

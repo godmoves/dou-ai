@@ -2,7 +2,7 @@
 from envs.sim_env import Observation
 from utils import const
 from utils import flow_utils
-from utils.flow_utils import flow
+from configs import config
 
 
 @flow_utils.timer
@@ -27,13 +27,20 @@ def obs2reward_done(obs: Observation, cache: dict):
         agent2done = {k: True for k in agent2reward}
         flow_utils.merge_scalar({f"REWARD/{k}": v for k, v in agent2reward.items()})
     elif winner:
+        reward_type = config.exp_config.reward_type
+
+        if reward_type == const.wp:
+            base_score = 1 if winner == const.landlord else -1
+        elif reward_type == const.adp:
+            base_score = obs.landlord_score
+        else:
+            raise ValueError("Invalid reward type: {}".format(reward_type))
+
         agent2reward = {
-            const.landlord: 1,
-            const.landlord_up: -0.5,
-            const.landlord_down: -0.5,
+            const.landlord: 1.0 * base_score,
+            const.landlord_up: -0.5 * base_score,
+            const.landlord_down: -0.5 * base_score,
         }
-        if winner != const.landlord:
-            agent2reward = {k: -v for k, v in agent2reward.items()}
 
         # Map positon to order to match agent name.
         agent2reward = {obs.infoset.player_position_to_order[k]: v for k, v in agent2reward.items()}
