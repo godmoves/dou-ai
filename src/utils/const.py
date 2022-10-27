@@ -33,4 +33,8 @@ bid = auto_str()
 card = auto_str()
 num = auto_str()
 
+# rewards
+adp = auto_str()
+wp = auto_str()
+
 globals().update({k: k for k, v in globals().items() if v is auto_str()})
