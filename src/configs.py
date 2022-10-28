@@ -25,7 +25,7 @@ class OnlineConfig:
 
 
 class ExpConfig:
-    base_log_dir = "/cephfs/doudizhu/logs/exp"
+    base_log_dir = "/doudizhu/experiments/exp"
     load_model = None
     # load_model = ('/cephfs/doudizhu/logs/exp.1664010087384711406/appo_checkpoint/learner_cid_0', None)
 
