@@ -12,12 +12,17 @@ from flow.api import Predictor
 from main.flow_env import FlowEnv
 from main.flow_model import FlowModel
 from utils import const
+import time
 
 
 def train(gpu_ips, cpu_ips):
+    datetime = time.strftime("%Y%m%d%H%M%S", time.localtime())
+
     # initialize flow
-    base_log_path = config.exp_config.base_log_dir
-    configure = flow.initialize(Configure(log_dir=base_log_path, framework=Framework.PyTorch))
+    log_dir = f"{config.exp_config.base_log_dir}." + datetime
+
+    configure = flow.initialize(Configure(log_dir=log_dir, framework=Framework.PyTorch, is_fixed_log_dir=True,
+                                          minloglevel=1))
     print(f"#### experiment path: {configure.log_dir}")
 
     # cluster
@@ -88,7 +93,7 @@ def train(gpu_ips, cpu_ips):
     replay_buffer.start_sample(batch_size=config.exp_config.replay_per_batch)
 
     # start fetching samples
-    flow_ckpt_path = os.path.join(configure.log_dir, "appo_checkpoint")
+    flow_ckpt_path = os.path.join(log_dir, "models")
     print(f"#### flow_ckpt_path: {flow_ckpt_path}")
     learner.start_learn(
         model=model,
@@ -101,7 +106,7 @@ def train(gpu_ips, cpu_ips):
     from utils import config_utils
 
     print("#" * 60)
-    config_utils.save_config(os.path.join(configure.log_dir, "config.json"))
+    config_utils.save_config(os.path.join(log_dir, "config.json"))
     print("#" * 60)
 
     print("#### experiment started, run_until_asked_to_quit!")
