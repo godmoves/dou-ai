@@ -4,6 +4,8 @@ from dataclasses import dataclass
 import numpy as np
 from envs.game import GameEnv
 from envs.game import InfoSet
+from envs.move_detector import get_move_type
+from envs.game_utils import action_type_dict
 from utils import flow_utils
 
 
@@ -96,6 +98,12 @@ class Env:
 
     def step(self, action, value=0) -> Observation:
         assert action in self._env.game_infoset.legal_actions
+        if self._env.phase != 'bid':
+            move_type = get_move_type(action)
+            flow_utils.merge_scalar(
+                {f"ACTION/type/{type_k}": int(move_type['type'] == type_v) \
+                 for type_k, type_v in action_type_dict.items()}
+            )
         self.players[self._env.acting_player_position].set_action(action, value)
         self._env.step()
         return self.get_obs()
