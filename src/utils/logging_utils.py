@@ -10,7 +10,7 @@ import socket
 from utils import feishu_utils
 
 
-DEFAULT_LOG_DIR = os.environ("DOU_LOGS_DIR", "/tmp/dou_ai/online/logs/")
+DEFAULT_LOG_DIR = os.environ.get("DOU_LOGS_DIR", "/tmp/dou_ai/online/logs/")
 
 COLLECTED_RECORDER = "_collected"
 INIT_DATE_STR = datetime.datetime.now().strftime("%Y-%m-%d")
