@@ -173,7 +173,7 @@ class GameEnv(object):
                 }
 
                 # Update player hand card.
-                self.info_sets["landlord"].player_hand_cards = self.info_sets[landlord_order].player_hand_cards + self.three_landlord_cards
+                self.info_sets["landlord"].player_hand_cards = sorted(self.info_sets[landlord_order].player_hand_cards + self.three_landlord_cards)
                 self.info_sets["landlord_up"].player_hand_cards = self.info_sets[landlord_up_order].player_hand_cards
                 self.info_sets["landlord_down"].player_hand_cards = self.info_sets[landlord_down_order].player_hand_cards
 
