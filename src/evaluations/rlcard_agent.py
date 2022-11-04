@@ -64,7 +64,7 @@ class RLCardAgent:
     def act(self, infoset):
         try:
             # Hand cards
-            hand_cards = infoset.player_hand_cards
+            hand_cards = sorted(infoset.player_hand_cards.copy())
             for i, c in enumerate(hand_cards):
                 hand_cards[i] = EnvCard2RealCard[c]
             hand_cards = "".join(hand_cards)
@@ -76,7 +76,7 @@ class RLCardAgent:
             last_move = "".join(last_move)
 
             # Last two moves
-            last_two_cards = infoset.last_two_moves
+            last_two_cards = infoset.last_two_moves.copy()
             for i in range(2):
                 for j, c in enumerate(last_two_cards[i]):
                     last_two_cards[i][j] = EnvCard2RealCard[c]
