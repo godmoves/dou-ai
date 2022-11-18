@@ -93,7 +93,7 @@ def train(gpu_ips, cpu_ips):
     replay_buffer.start_sample(batch_size=config.exp_config.replay_per_batch)
 
     # start fetching samples
-    flow_ckpt_path = os.path.join(log_dir, "appo_checkpoint")
+    flow_ckpt_path = os.path.join(log_dir, "models")
     print(f"#### flow_ckpt_path: {flow_ckpt_path}")
     learner.start_learn(
         model=model,
