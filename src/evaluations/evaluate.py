@@ -58,7 +58,7 @@ def mp_simulate(card_play_data_list, agents, q, use_bid):
             q.put(
                 (
                     bool(flag + 1) ^ (env.winner == "landlord"),  # whether agent[0] wins.
-                    (int(flag == -1) * 2 - 1) * env.num_scores["landlord"],  # agent[0]'s score.
+                    (int(flag == -1) * 2 - 1) * env.landlord_score,  # agent[0]'s score.
                 )
             )
 
@@ -73,7 +73,7 @@ def data_allocation_per_worker(card_play_data_list, num_workers):
 def evaluate(agents, num_workers, use_bid):
     print(agents, file=stdout)
 
-    with open("/cephfs/doudizhu/evaluation/eval_data_bid.pkl", "rb") as f:
+    with open("/cephfs/HZ-AI/project/doudizhu/evaluation/eval_data_bid.pkl", "rb") as f:
         card_play_data_list = pickle.load(f)
 
     # multiprocess running
@@ -104,5 +104,5 @@ if __name__ == "__main__":
     evaluate(
         agents=["local_adp", "douzero_adp"],
         num_workers=30,
-        use_bid=True
+        use_bid=False
     )

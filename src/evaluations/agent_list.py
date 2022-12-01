@@ -1,7 +1,9 @@
+from configs import OnlineConfig
 from envs.env import DummyAgent
 from evaluations.douzero.douzero_agent import DouZeroAgent
 from evaluations.our_agent import OurAgent
 from evaluations.local_agent import LocalAgent
+from evaluations.local_mask_agent import LocalMaskAgent
 from evaluations.max_local_agent import MaxLocalAgent
 from evaluations.random_agent import RandomAgent
 from evaluations.rlcard_agent import RLCardAgent
@@ -13,13 +15,18 @@ except ImportError:
     PerfectDouAgent = None
 
 
+# Online model config
+config = OnlineConfig().config["config"]
+
+
 def get_agent(agent_type, position):
     return {
         "our": OurAgent,
-        "local_adp": lambda: LocalAgent(ckpt_path="/cephfs/HZ-AI/project/doudizhu/logs/exp.1664423454736984630/appo_checkpoint/learner_cid_0/checkpoint-1664698779665727034.npz"),
-        "local_adp_cut": lambda: LocalAgent(ckpt_path="/cephfs/HZ-AI/project/doudizhu/logs/exp.1665996490510632165/appo_checkpoint/learner_cid_0/checkpoint-1666058280913913886.npz"),
-        "local_adp_sample": lambda: LocalAgent(ckpt_path="/cephfs/HZ-AI/project/doudizhu/logs/exp.1664423454736984630/appo_checkpoint/learner_cid_0/checkpoint-1664698779665727034.npz", argmax=False),
-        "local_wp": lambda: LocalAgent(ckpt_path="/cephfs/HZ-AI/project/doudizhu/logs/exp.1664287445663250724/appo_checkpoint/learner_cid_0/checkpoint-1664420172948296168.npz"),
+        "local_adp": lambda: LocalAgent(ckpt_path=config["adp_model_path"]),
+        "local_adp_cut": lambda: LocalAgent(ckpt_path=config["adp_cut_model_path"]),
+        "local_adp_sample": lambda: LocalAgent(ckpt_path=config["adp_model_path"], argmax=False),
+        "local_wp": lambda: LocalAgent(ckpt_path=config["wp_model_path"]),
+        "local_adp_lv0": lambda: LocalMaskAgent(ckpt_path=config["adp_lv0_model_path"]),
         "maxlocal": MaxLocalAgent,
         "random": RandomAgent,
         "dummy": lambda: DummyAgent(position),

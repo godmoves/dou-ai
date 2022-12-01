@@ -30,6 +30,7 @@ from envs.game_utils import RealCard2EnvCard
 from envs.game_utils import COLOR_ORDER
 from envs.move_detector import get_move_type
 from evaluations.local_agent import LocalAgent
+from evaluations.local_mask_agent import LocalMaskAgent
 from utils import logging_utils
 
 
@@ -45,20 +46,21 @@ CORS(app)
 os.environ["CUDA_VISIBLE_DEVICES"] = ""
 
 # replay dir
-replay_dir = "/cephfs/doudizhu/replays"
+replay_dir = "/cephfs/HZ-AI/project/doudizhu/replays"
 
 # load agent using online config
 config = OnlineConfig().config["config"]
 players = {
-    "baseline": LocalAgent(config["baseline_model_path"]),
-    "level7": LocalAgent(config["level7_model_path"]),
-    "level6": LocalAgent(config["level6_model_path"]),
-    "level5": LocalAgent(config["level5_model_path"]),
-    "level4": LocalAgent(config["level4_model_path"]),
-    "level3": LocalAgent(config["level3_model_path"]),
-    "level2": LocalAgent(config["level2_model_path"]),
-    "level1": LocalAgent(config["level1_model_path"]),
-    "cut": LocalAgent(config["cut_model_path"]),
+    "adp": LocalAgent(config["adp_model_path"]),
+    "adp_lv7": LocalAgent(config["adp_lv7_model_path"]),
+    "adp_lv6": LocalAgent(config["adp_lv6_model_path"]),
+    "adp_lv5": LocalAgent(config["adp_lv5_model_path"]),
+    "adp_lv4": LocalAgent(config["adp_lv4_model_path"]),
+    "adp_lv3": LocalAgent(config["adp_lv3_model_path"]),
+    "adp_lv2": LocalMaskAgent(config["adp_lv2_model_path"]),
+    "adp_lv1": LocalMaskAgent(config["adp_lv1_model_path"]),
+    "adp_lv0": LocalMaskAgent(config["adp_lv0_model_path"]),
+    "adp_cut": LocalAgent(config["adp_cut_model_path"]),
 }
 
 pos_map = {0: "landlord", 1: "landlord_down", 2: "landlord_up"}
@@ -143,12 +145,12 @@ def predict():
             level = request.form.get("level")
             if deal_type == "cut":
                 print("Deal type: cut")
-                action, value = players["cut"].act(info_set)
+                action, value = players["adp_cut"].act(info_set)
             elif level:
                 print("Level type: " + level)
-                action, value = players["level" + level].act(info_set)
+                action, value = players["adp_lv" + level].act(info_set)
             else:
-                action, value = players["baseline"].act(info_set)
+                action, value = players["adp"].act(info_set)
             result, win_rates, values = _parse_return(action, value, info_set)
 
             # Check info
