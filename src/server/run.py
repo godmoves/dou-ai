@@ -21,7 +21,6 @@ from prometheus_client import generate_latest
 from prometheus_client import multiprocess
 from prometheus_client import Summary
 import time
-import pickle
 import threading
 import numpy as np
 
@@ -96,9 +95,6 @@ ip_info = {}
 predict_request_time = Summary('dou_predict_api_request', 'Time spent processing request', ["service", "interface"]).labels(interface="/predict", service="dou-ai")
 legal_request_time = Summary('dou_legal_api_request', 'Time spent processing request', ["service", "interface"]).labels(interface="/legal", service="dou-ai")
 expection_counter = Counter('dou_expection_counter', 'Time spent processing request', ["service"]).labels(service="dou-ai")
-
-
-
 
 
 @app.route("/metrics")
@@ -829,7 +825,6 @@ def _parse_bid(bid_action_seq):
         player_position_to_order["landlord_up"] = order_map[landlord_up_order]
 
     return bid_score_dict, player_position_to_order
-
 
 
 if __name__ == "__main__":
