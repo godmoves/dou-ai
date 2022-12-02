@@ -11,3 +11,5 @@ adp_lv1_model_path = "/cephfs/HZ-AI/project/doudizhu/experiments/exp.20221108103
 adp_lv0_model_path = "/cephfs/HZ-AI/project/doudizhu/experiments/exp.20221104161333/appo_checkpoint/learner_cid_0/checkpoint-1667551266763361428.npz"
 adp_cut_model_path = "/cephfs/HZ-AI/project/doudizhu/experiments/exp.20221115135002/appo_checkpoint/learner_cid_0/checkpoint-1668565115297752334.npz"
 wp_model_path = "/cephfs/HZ-AI/project/doudizhu/experiments/exp.20221122191411/models/learner_cid_0/checkpoint-1669254475562077213.npz"
+[data]
+card_play_data_bucket = "/cephfs/HZ-AI/project/doudizhu/winrate2hands/card_play_data_bucket_levels.pkl"
