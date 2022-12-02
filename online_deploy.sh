@@ -21,6 +21,9 @@ echo "get python version"
 echo "copy model path"
 /root/miniconda3/bin/python infra/online_deploy_utils.py -t /root/models/
 
+echo "copy data path"
+/root/miniconda3/bin/python infra/online_deploy_utils.py -t /root/datas/
+
 cd src
 export PYTHONPATH=.
 rm -rf /root/multiproc-tmp

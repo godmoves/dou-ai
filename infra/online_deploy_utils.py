@@ -123,6 +123,40 @@ def get_model_path(config_file):
                 },
                 "red")
 
+def get_data_path(config_file):
+    """从toml配置文件中获取模型路径
+
+    Parameters:
+        toml_file - 配置文件路径
+    Returns:
+        模型文件路径
+    """
+    try:
+
+        online_config_toml = toml.load(config_file)
+        online_config = online_config_toml["config"]
+        for key in online_config.keys():
+            if "card_play_data" in key:
+                data_path_list.append(online_config[key])
+        return data_path_list
+    except (FileNotFoundError, toml.TomlDecodeError, IOError, KeyError) as e:
+        if isinstance(e, FileNotFoundError):
+            feishu_utils.send_feishu_card_dict_message("获取数据路径出错", {"error_message": f"{config_file}文件不存在"},
+                                                       "red")
+        elif isinstance(e, toml.TomlDecodeError):
+            feishu_utils.send_feishu_card_dict_message("获取数据路径出错", {"error_message": f"{config_file}文件不存在"},
+                                                       "red")
+        elif isinstance(e, IOError):
+            feishu_utils.send_feishu_card_dict_message("获取数据路径出错", {"error_message": f"{config_file}文件不存在"},
+                                                       "red")
+        elif isinstance(e, KeyError):
+            feishu_utils.send_feishu_card_dict_message(
+                "获取数据路径出错",
+                {
+                    "error_message": f"{config_file}文件不存在data path"
+                },
+                "red")
+
 
 def gen_md5_file(mode_path):
     """生成模型md5文件
@@ -307,8 +341,11 @@ if __name__ == "__main__":
         _copy(args.model_path_list, "./models/")
     elif args.method == "generate":
         model_path_list = get_model_path("./config/online.toml")
+        data_path_list = get_data_path("./config/online.toml")
         if model_path_list:
             # 拷贝模型文件至当前路径
             _copy(model_path_list, "./models/")
+        if data_path_list:
+            _copy(data_path_list, "./datas/")
     else:
         _paste(args.temp_dir)
