@@ -57,7 +57,7 @@ replay_dir = "/cephfs/HZ-AI/project/doudizhu/replays"
 # load agent using online config
 config = OnlineConfig().config["config"]
 players = {
-    "adp": LocalAgent(config["adp_model_path"]),
+    "adp_cut": LocalAgent(config["adp_cut_model_path"]),
     "adp_lv7": LocalAgent(config["adp_lv7_model_path"]),
     "adp_lv6": LocalAgent(config["adp_lv6_model_path"]),
     "adp_lv5": LocalAgent(config["adp_lv5_model_path"]),
@@ -66,7 +66,7 @@ players = {
     "adp_lv2": LocalMaskAgent(config["adp_lv2_model_path"]),
     "adp_lv1": LocalMaskAgent(config["adp_lv1_model_path"]),
     "adp_lv0": LocalMaskAgent(config["adp_lv0_model_path"]),
-    "adp_cut": LocalAgent(config["adp_cut_model_path"]),
+    "adp": LocalAgent(config["adp_model_path"]),
 }
 
 pos_map = {0: "landlord", 1: "landlord_down", 2: "landlord_up"}
@@ -106,6 +106,18 @@ def metrics():
     return Response(data, mimetype=CONTENT_TYPE_LATEST)
 
 
+@app.route("/health")
+def health():
+    model_ok = False
+    while not model_ok:
+        try:
+            model_ok = "adp" in players
+        except:
+            pass
+        time.sleep(5)
+    return "True"
+
+
 @app.route("/result", methods=["POST"])
 def result():
     if request.method == "POST":
@@ -130,19 +142,19 @@ def result():
 
 @app.route("/getcards", methods=["POST"])
 def winrate2cardserver():
-    
+
     def scale(win_rate, init, end):
         if end == 0:
             return (win_rate - init) / 2 + init
         elif init == 0:
             return end - (end - win_rate) / 2
-    
+
     if request.method == "POST":
         try:
             if len(request.form) != 4:
                 abort(make_response(jsonify({"status": -1, "message": f"request length {len(request.form)} !=3"}), 403))
             record_logger.info('{"getcards": "%s"}', escape(request.get_data(as_text=True)))
-            
+
             request_type = request.form.get("type")
             if request_type not in ["both", "normal"]:
                 abort(make_response(jsonify({"status": -1, "message": f"request type {request_type} is invalid."}), 403))
@@ -187,10 +199,10 @@ def winrate2cardserver():
                     card_play_data, pre_winrate = sort_candidate_card_play_data.pop(0)
                     card_play_data_bucket_levels[request_level][int(request_winrate * 10)] = sort_candidate_card_play_data
                     threading.Thread(target=fill_card_bucket, args=(request_winrate,)).start() # add new data for card play buffer.
-                
+
                 for key in card_play_data:
                     card_play_data[key].sort(reverse=True)
-                
+
                 # add suits.
                 card_play_dict = {k: "" for k in card_play_data}
                 card_play_counter = {k: collections.Counter(card_play_data[k]) for k in card_play_data}
@@ -213,7 +225,7 @@ def winrate2cardserver():
                 threeLandlordCards = card_play_dict["three_landlord_cards"]
                 # check info
                 battle_id = request.form.get("battle_id")
-                return jsonify({"status": 0, "message": "success", "first": first, "second": second, 
+                return jsonify({"status": 0, "message": "success", "first": first, "second": second,
                     "third": third, "threeLandlordCards": threeLandlordCards ,"battle_id": battle_id, "pre_winrate": pre_winrate})
             else:
                 assert request_type == "both", f"request type {request_type} not eq 'both'."
@@ -236,7 +248,7 @@ def winrate2cardserver():
                 threeLandlordCards = card_play_dict["three_landlord_cards"]
                 # check info
                 battle_id = request.form.get("battle_id")
-                return jsonify({"status": 0, "message": "success", "first": first, "second": second, 
+                return jsonify({"status": 0, "message": "success", "first": first, "second": second,
                     "third": third, "threeLandlordCards": threeLandlordCards ,"battle_id": battle_id, "pre_winrate": pre_winrate})
 
         except Exception:
