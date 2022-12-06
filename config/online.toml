@@ -13,3 +13,4 @@ adp_cut_model_path = "/cephfs/HZ-AI/project/doudizhu/experiments/exp.20221115135
 wp_model_path = "/cephfs/HZ-AI/project/doudizhu/experiments/exp.20221122191411/models/learner_cid_0/checkpoint-1669254475562077213.npz"
 [data]
 card_play_data_bucket = "/cephfs/HZ-AI/project/doudizhu/winrate2hands/card_play_data_bucket_levels.pkl"
+card_play_hard_bucket = "/cephfs/HZ-AI/project/doudizhu/evaluation/card_play_hard_bucket.pkl"

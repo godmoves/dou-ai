@@ -137,7 +137,7 @@ def get_data_path(config_file):
         online_config = online_config_toml["data"]
         data_path_list = []
         for key in online_config.keys():
-            if "card_play_data" in key:
+            if "card_play" in key:
                 data_path_list.append(online_config[key])
         return data_path_list
     except (FileNotFoundError, toml.TomlDecodeError, IOError, KeyError) as e:
