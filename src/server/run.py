@@ -35,8 +35,9 @@ from envs.move_detector import get_move_type
 from evaluations.local_agent import LocalAgent
 from evaluations.local_mask_agent import LocalMaskAgent
 from utils import logging_utils
-from server.server_utils import card_play_data_bucket_levels
+from server.server_utils import card_play_data_bucket_levels, card_play_hard_bucket
 from server.server_utils import obtain_deck_info, fill_card_bucket
+from server.server_utils import fill_card_hard_bucket, card_2_init_infoset
 
 
 MAX_REQUEST_DATA_SIZE = 65536
@@ -138,10 +139,20 @@ def winrate2cardserver():
     
     if request.method == "POST":
         try:
-            if len(request.form) != 3:
+            if len(request.form) != 4:
                 abort(make_response(jsonify({"status": -1, "message": f"request length {len(request.form)} !=3"}), 403))
             record_logger.info('{"getcards": "%s"}', escape(request.get_data(as_text=True)))
             
+            request_type = request.form.get("type")
+            if request_type not in ["both", "normal"]:
+                abort(make_response(jsonify({"status": -1, "message": f"request type {request_type} is invalid."}), 403))
+            record_logger.info('{"getcards": "%s"}', escape(request.get_data(as_text=True)))
+
+            request_level = int(request.form.get("level"))
+            if request_level < 1 or request_level > 7:
+                abort(make_response(jsonify({"status": -1, "message": f"request agent level {request_level} not in [1, 7]"}), 403))
+            record_logger.info('{"getcards": "%s"}', escape(request.get_data(as_text=True)))
+
             request_winrate = float(request.form.get("winrate"))
 
             if request_winrate < 0.3 or request_winrate > 1:
@@ -154,60 +165,80 @@ def winrate2cardserver():
                 request_winrate = scale(request_winrate, 0, 0.4)
             else:
                 request_winrate = request_winrate
-            
-            request_level = int(request.form.get("level"))
-            if request_level < 1 or request_level > 7:
-                abort(make_response(jsonify({"status": -1, "message": f"request agent level {request_level} not in [1, 7]"}), 403))
-            record_logger.info('{"getcards": "%s"}', escape(request.get_data(as_text=True)))
 
-            # obtain card_play_data from buffer.
-            candidate_card_play_data = card_play_data_bucket_levels[request_level][int(request_winrate * 10)]
-            if len(candidate_card_play_data) == 0:  # buffer中数据为空时，在线生成数据。
-                start_time = time.time()
-                wait_buffer = []
-                while True:
-                    card_play_data, pre_winrate = obtain_deck_info(request_agent_level=request_level)
-                    if abs(pre_winrate - request_winrate) < 0.05:
-                        break
-                    else:
-                        wait_buffer.append([card_play_data, pre_winrate])
-                    if time.time() - start_time > 2:
-                        sorted_wait_buffer = sorted(wait_buffer, key=lambda x: abs(x[1] - request_winrate))
-                        card_play_data, pre_winrate = sorted_wait_buffer[0][0], sorted_wait_buffer[0][1]
-                        break
-            else:
-                sort_candidate_card_play_data = sorted(candidate_card_play_data, key=lambda x: abs(x[1] - request_winrate))
-                card_play_data, pre_winrate = sort_candidate_card_play_data.pop(0)
-                card_play_data_bucket_levels[request_level][int(request_winrate * 10)] = sort_candidate_card_play_data
-                threading.Thread(target=fill_card_bucket, args=(request_winrate,)).start() # add new data for card play buffer.
-            
-            for key in card_play_data:
-                card_play_data[key].sort(reverse=True)
-            
-            # add suits.
-            card_play_dict = {k: "" for k in card_play_data}
-            card_play_counter = {k: collections.Counter(card_play_data[k]) for k in card_play_data}
-            for k, v in reversed(EnvCard2RealCard.items()):
-                if k == 20:
-                    suits = ["B"]
-                elif k == 30:
-                    suits = ["R"]
+            if request_type == "normal":
+                # obtain card_play_data from buffer.
+                candidate_card_play_data = card_play_data_bucket_levels[request_level][int(request_winrate * 10)]
+                if len(candidate_card_play_data) == 0:  # buffer中数据为空时，在线生成数据。
+                    start_time = time.time()
+                    wait_buffer = []
+                    while True:
+                        card_play_data, pre_winrate = obtain_deck_info(request_agent_level=request_level)
+                        if abs(pre_winrate - request_winrate) < 0.05:
+                            break
+                        else:
+                            wait_buffer.append([card_play_data, pre_winrate])
+                        if time.time() - start_time > 2:
+                            sorted_wait_buffer = sorted(wait_buffer, key=lambda x: abs(x[1] - request_winrate))
+                            card_play_data, pre_winrate = sorted_wait_buffer[0][0], sorted_wait_buffer[0][1]
+                            break
                 else:
-                    suits = ["S", "H", "C", "D"]
-                np.random.shuffle(suits)
-                for player in card_play_data:
-                    for cnt in range(card_play_counter[player][k]):
-                        card_play_dict[player] += suits.pop() + str(v) + ","
-            for k in card_play_dict:  # pop last ","
-                card_play_dict[k] = card_play_dict[k][:-1]
-            first = card_play_dict["first"]
-            second = card_play_dict["second"]
-            third = card_play_dict["third"]
-            threeLandlordCards = card_play_dict["three_landlord_cards"]
-            # check info
-            battle_id = request.form.get("battle_id")
-            return jsonify({"status": 0, "message": "success", "first": first, "second": second, 
-                "third": third, "threeLandlordCards": threeLandlordCards ,"battle_id": battle_id, "pre_winrate": pre_winrate})
+                    sort_candidate_card_play_data = sorted(candidate_card_play_data, key=lambda x: abs(x[1] - request_winrate))
+                    card_play_data, pre_winrate = sort_candidate_card_play_data.pop(0)
+                    card_play_data_bucket_levels[request_level][int(request_winrate * 10)] = sort_candidate_card_play_data
+                    threading.Thread(target=fill_card_bucket, args=(request_winrate,)).start() # add new data for card play buffer.
+                
+                for key in card_play_data:
+                    card_play_data[key].sort(reverse=True)
+                
+                # add suits.
+                card_play_dict = {k: "" for k in card_play_data}
+                card_play_counter = {k: collections.Counter(card_play_data[k]) for k in card_play_data}
+                for k, v in reversed(EnvCard2RealCard.items()):
+                    if k == 20:
+                        suits = ["B"]
+                    elif k == 30:
+                        suits = ["R"]
+                    else:
+                        suits = ["S", "H", "C", "D"]
+                    np.random.shuffle(suits)
+                    for player in card_play_data:
+                        for cnt in range(card_play_counter[player][k]):
+                            card_play_dict[player] += suits.pop() + str(v) + ","
+                for k in card_play_dict:  # pop last ","
+                    card_play_dict[k] = card_play_dict[k][:-1]
+                first = card_play_dict["first"]
+                second = card_play_dict["second"]
+                third = card_play_dict["third"]
+                threeLandlordCards = card_play_dict["three_landlord_cards"]
+                # check info
+                battle_id = request.form.get("battle_id")
+                return jsonify({"status": 0, "message": "success", "first": first, "second": second, 
+                    "third": third, "threeLandlordCards": threeLandlordCards ,"battle_id": battle_id, "pre_winrate": pre_winrate})
+            else:
+                assert request_type == "both", f"request type {request_type} not eq 'both'."
+                if len(card_play_hard_bucket[1]) == 0:
+                    threading.Thread(target=fill_card_hard_bucket).start()
+                while True:
+                    if len(card_play_hard_bucket[1]) > 0:
+                        break
+                    time.sleep(1)
+                card_play_dict = card_play_hard_bucket[1].pop(0)
+                threading.Thread(target=fill_card_hard_bucket).start()
+
+                info_set = card_2_init_infoset(card_play_dict)
+                _, value = players["adp_lv" + str(request_level)].act(info_set)
+                pre_winrate = np.clip((np.clip(value, -1, None) + 1) / 2, 0.3, 0.999999)
+
+                first = card_play_dict["first"]
+                second = card_play_dict["second"]
+                third = card_play_dict["third"]
+                threeLandlordCards = card_play_dict["three_landlord_cards"]
+                # check info
+                battle_id = request.form.get("battle_id")
+                return jsonify({"status": 0, "message": "success", "first": first, "second": second, 
+                    "third": third, "threeLandlordCards": threeLandlordCards ,"battle_id": battle_id, "pre_winrate": pre_winrate})
+
         except Exception:
             expection_counter.inc()
             logging.exception("get exception when getcards")
