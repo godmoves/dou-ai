@@ -29,4 +29,4 @@ export PYTHONPATH=.
 rm -rf /root/multiproc-tmp
 mkdir /root/multiproc-tmp
 export PROMETHEUS_MULTIPROC_DIR=/root/multiproc-tmp
-gunicorn -c server/gunicorn_conf.py -w 4 server.run:app -b 0.0.0.0:5001 --timeout=15
+gunicorn -c server/gunicorn_conf.py -w 4 server.run:app -b 0.0.0.0:5001 --timeout=120
