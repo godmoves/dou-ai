@@ -10,6 +10,9 @@ from evaluations.local_agent import LocalAgent
 from evaluations.local_mask_agent import LocalMaskAgent
 from envs.game import GameEnv
 from evaluations import agent_list
+import collections
+from envs.game_utils import EnvCard2RealCard
+
 
 config = OnlineConfig().config["config"]
 players = {
@@ -190,3 +193,23 @@ def fill_card_hard_bucket():
         if sum(recoder) == 2 or sum(recoder) == 0:
             card_play_hard_bucket[1].append(copy.deepcopy(card_play_data))
     lock.release()
+
+
+def add_suit(card_play_data):
+    # add suits.
+    card_play_dict = {k: "" for k in card_play_data}
+    card_play_counter = {k: collections.Counter(card_play_data[k]) for k in card_play_data}
+    for k, v in reversed(EnvCard2RealCard.items()):
+        if k == 20:
+            suits = ["B"]
+        elif k == 30:
+            suits = ["R"]
+        else:
+            suits = ["S", "H", "C", "D"]
+        np.random.shuffle(suits)
+        for player in card_play_data:
+            for cnt in range(card_play_counter[player][k]):
+                card_play_dict[player] += suits.pop() + str(v) + ","
+    for k in card_play_dict:  # pop last ","
+        card_play_dict[k] = card_play_dict[k][:-1]
+    return card_play_dict

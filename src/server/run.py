@@ -38,6 +38,7 @@ from utils import logging_utils
 from server.server_utils import card_play_data_bucket_levels, card_play_hard_bucket
 from server.server_utils import obtain_deck_info, fill_card_bucket
 from server.server_utils import fill_card_hard_bucket, card_2_init_infoset
+from server.server_utils import add_suit
 
 
 MAX_REQUEST_DATA_SIZE = 65536
@@ -181,7 +182,7 @@ def winrate2cardserver():
             if request_type == "normal":
                 # obtain card_play_data from buffer.
                 candidate_card_play_data = card_play_data_bucket_levels[request_level][int(request_winrate * 10)]
-                if len(candidate_card_play_data) == 0:  # buffer中数据为空时，在线生成数据。
+                if len(candidate_card_play_data) < 5:  # buffer中数据为空时，在线生成数据。
                     start_time = time.time()
                     wait_buffer = []
                     while True:
@@ -196,7 +197,9 @@ def winrate2cardserver():
                             break
                 else:
                     sort_candidate_card_play_data = sorted(candidate_card_play_data, key=lambda x: abs(x[1] - request_winrate))
-                    card_play_data, pre_winrate = sort_candidate_card_play_data.pop(0)
+                    expect_idx = [idx for idx, data in enumerate(sort_candidate_card_play_data) if abs(data[1] - request_winrate) < 0.05]
+                    pop_num = np.random.choice(expect_idx) if len(expect_idx) > 0 else np.random.randint(5)
+                    card_play_data, pre_winrate = sort_candidate_card_play_data.pop(np.random.randint(pop_num))
                     card_play_data_bucket_levels[request_level][int(request_winrate * 10)] = sort_candidate_card_play_data
                     threading.Thread(target=fill_card_bucket, args=(request_winrate,)).start() # add new data for card play buffer.
 
@@ -204,21 +207,8 @@ def winrate2cardserver():
                     card_play_data[key].sort(reverse=True)
 
                 # add suits.
-                card_play_dict = {k: "" for k in card_play_data}
-                card_play_counter = {k: collections.Counter(card_play_data[k]) for k in card_play_data}
-                for k, v in reversed(EnvCard2RealCard.items()):
-                    if k == 20:
-                        suits = ["B"]
-                    elif k == 30:
-                        suits = ["R"]
-                    else:
-                        suits = ["S", "H", "C", "D"]
-                    np.random.shuffle(suits)
-                    for player in card_play_data:
-                        for cnt in range(card_play_counter[player][k]):
-                            card_play_dict[player] += suits.pop() + str(v) + ","
-                for k in card_play_dict:  # pop last ","
-                    card_play_dict[k] = card_play_dict[k][:-1]
+                card_play_dict = add_suit(card_play_data)
+                
                 first = card_play_dict["first"]
                 second = card_play_dict["second"]
                 third = card_play_dict["third"]
@@ -235,13 +225,15 @@ def winrate2cardserver():
                     if len(card_play_hard_bucket[1]) > 0:
                         break
                     time.sleep(1)
-                card_play_dict = card_play_hard_bucket[1].pop(0)
+                pop_num = np.random.randint(len(card_play_hard_bucket[1]))
+                card_play_dict = card_play_hard_bucket[1].pop(pop_num)
                 threading.Thread(target=fill_card_hard_bucket).start()
 
                 info_set = card_2_init_infoset(card_play_dict)
                 _, value = players["adp_lv" + str(request_level)].act(info_set)
                 pre_winrate = np.clip((np.clip(value, -1, None) + 1) / 2, 0.3, 0.999999)
 
+                card_play_dict = add_suit(card_play_dict)
                 first = card_play_dict["first"]
                 second = card_play_dict["second"]
                 third = card_play_dict["third"]
