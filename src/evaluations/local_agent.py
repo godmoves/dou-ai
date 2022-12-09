@@ -31,10 +31,15 @@ class LocalAgent(object):
 
         network = Network()
         network.requires_grad_(False)
-        npz_file = np.load(checkpoint)
-        weights = [npz_file[file] for file in npz_file]
-        for target_p, p in zip(network.parameters(), weights):
-            target_p.copy_(torch.from_numpy(p))
+        if checkpoint.endswith(".npz"):
+            npz_file = np.load(checkpoint)
+            weights = [npz_file[file] for file in npz_file]
+            for target_p, p in zip(network.parameters(), weights):
+                target_p.copy_(torch.from_numpy(p))
+        else:
+            weights = torch.load(checkpoint)
+            for k, v in network.state_dict().items():
+                network.state_dict()[k].copy_(weights[k])
         self.network = network.eval()
 
     def act(self, infoset):
