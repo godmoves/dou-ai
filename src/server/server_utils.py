@@ -92,7 +92,7 @@ def obtain_deck_info(request_agent_level):
 
     for key in card_play_data:
         card_play_data[key].sort(reverse=True)
-    
+
     info_set = card_2_init_infoset(card_play_data)
 
     _, value = players["adp_lv" + str(request_agent_level)].act(info_set)
@@ -130,7 +130,7 @@ def fill_card_bucket(request_winrate):
                         break
             else:
                 generate_card, pre_winrate = obtain_deck_info(request_agent_level=level)
-            
+
             if len(card_play_data_bucket_levels[level][int(pre_winrate * 10)]) < card_data_buffer_size:
                 card_play_data_bucket_levels[level][int(pre_winrate * 10)].append([generate_card, pre_winrate])
             else:
@@ -159,7 +159,7 @@ def simulate(card_play_data, agent2players):
             order: agent2players["dummy"]["landlord"] for order in ["first", "second", "third"]
         })
         players["first"].set_action([3], 0)
-    
+
         env = GameEnv(players)
         env.card_play_init(copy.deepcopy(card_play_data))
         while not env.game_over:
@@ -177,7 +177,7 @@ def fill_card_hard_bucket():
     while True:
         if len(card_play_hard_bucket[1]) >= card_data_buffer_size:
             break
-        
+
         _deck = deck.copy()
         np.random.shuffle(_deck)
         card_play_data = {

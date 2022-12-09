@@ -4,6 +4,7 @@ import os
 import logging
 import requests
 import collections
+import random
 from datetime import datetime
 
 from flask import Flask
@@ -68,6 +69,7 @@ players = {
     "adp_lv1": LocalMaskAgent(config["adp_lv1_model_path"]),
     "adp_lv0": LocalMaskAgent(config["adp_lv0_model_path"]),
     "adp": LocalAgent(config["adp_model_path"]),
+    "adp_lv8": LocalAgent(config["wp_model_path"]),
 }
 
 pos_map = {0: "landlord", 1: "landlord_down", 2: "landlord_up"}
@@ -141,6 +143,18 @@ def result():
     return jsonify({"status": 0, "message": "success"})
 
 
+@app.route("/newhand", methods=["POST"])
+def newhand():
+    if request.method == "POST":
+        deal_type = request.form.get("deal_type")
+        if deal_type == "hard":
+            hand = random.choice(card_play_hard_bucket[1])
+            hand = _pack_hand_with_suit(hand)
+        else:
+            raise ValueError(deal_type)
+        return jsonify({"status": 0, "message": "success", "hand": hand})
+
+
 @app.route("/getcards", methods=["POST"])
 def winrate2cardserver():
 
@@ -208,7 +222,7 @@ def winrate2cardserver():
 
                 # add suits.
                 card_play_dict = add_suit(card_play_data)
-                
+
                 first = card_play_dict["first"]
                 second = card_play_dict["second"]
                 third = card_play_dict["third"]
@@ -317,6 +331,31 @@ def legal():
             logging.exception("get execption when legal")
             logging_utils.exception_dump("legal", request.data)
             return jsonify({"status": -1, "message": "unkown error"})
+
+
+def _pack_hand_with_suit(hand):
+    random_suit = {}
+    suit = ["S", "H", "C", "D"]
+    rank = list(range(3, 15)) + [17]
+    for r in rank:
+        random.shuffle(suit)
+        random_suit[r] = suit.copy()
+
+    new_hand = {}
+    for k in ["first", "second", "third", "three_landlord_cards"]:
+        new_cards = []
+        for c in hand[k]:
+            if c not in [20, 30]:
+                r = EnvCard2RealCard[c]
+                s = random_suit[c].pop()
+                new_cards.append(s + r)
+            elif c == 20:
+                new_cards.append("BJ")
+            elif c == 30:
+                new_cards.append("RJ")
+        new_hand[k] = new_cards
+
+    return new_hand
 
 
 def _sort_legal_actions(actions, hand_cards):
