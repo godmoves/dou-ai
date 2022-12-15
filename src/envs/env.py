@@ -41,30 +41,30 @@ class Env:
         from evaluations import agent_list
 
         self.selfplay_players = {
-            "first": DummyAgent("first"),
-            "second": DummyAgent("second"),
-            "third": DummyAgent("third"),
-            "landlord": DummyAgent("landlord"),
-            "landlord_up": DummyAgent("landlord_up"),
-            "landlord_down": DummyAgent("landlord_down"),
+            "first": DummyAgent(),
+            "second": DummyAgent(),
+            "third": DummyAgent(),
+            "landlord": DummyAgent(),
+            "landlord_up": DummyAgent(),
+            "landlord_down": DummyAgent(),
         }
 
         self.evaluation_players = [
             {
-                "first": agent_list.get_agent("random", "first"),
-                "second": agent_list.get_agent("random", "second"),
-                "third": agent_list.get_agent("random", "third"),
-                "landlord": DummyAgent("landlord"),
-                "landlord_up": agent_list.get_agent("douzero_adp", "landlord_up"),
-                "landlord_down": agent_list.get_agent("douzero_adp", "landlord_down"),
+                "first": agent_list.get_agent("random"),
+                "second": agent_list.get_agent("random"),
+                "third": agent_list.get_agent("random"),
+                "landlord": DummyAgent(),
+                "landlord_up": agent_list.get_agent("douzero_adp"),
+                "landlord_down": agent_list.get_agent("douzero_adp"),
             },
             {
-                "first": agent_list.get_agent("random", "first"),
-                "second": agent_list.get_agent("random", "second"),
-                "third": agent_list.get_agent("random", "third"),
-                "landlord": agent_list.get_agent("douzero_adp", "landlord"),
-                "landlord_up": DummyAgent("landlord_up"),
-                "landlord_down": DummyAgent("landlord_down"),
+                "first": agent_list.get_agent("random"),
+                "second": agent_list.get_agent("random"),
+                "third": agent_list.get_agent("random"),
+                "landlord": agent_list.get_agent("douzero_adp"),
+                "landlord_up": DummyAgent(),
+                "landlord_down": DummyAgent(),
             },
         ]
 
@@ -122,8 +122,7 @@ class Env:
 
 
 class DummyAgent(object):
-    def __init__(self, position, name="Ours"):
-        self.position = position
+    def __init__(self, name="Ours"):
         self.action = None
         self.value = None
         self.name = name
