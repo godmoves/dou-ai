@@ -57,9 +57,8 @@ INDEX = {
 
 
 class RLCardAgent:
-    def __init__(self, position):
+    def __init__(self):
         self.name = "RLCard"
-        self.position = position
 
     def act(self, infoset):
         try:
@@ -118,7 +117,7 @@ class RLCardAgent:
                     for i, c in enumerate(action):
                         action[i] = RealCard2EnvCard[c]
                     # print('action:', action)
-                elif last_pid != "landlord" and self.position != "landlord":
+                elif last_pid != "landlord" and infoset.player_position != "landlord":
                     action = []
 
             if action is None:

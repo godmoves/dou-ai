@@ -77,9 +77,9 @@ order_map = {0: "first", 1: "second", 2: "third"}
 
 # dummy players used to save game replay
 dummy_players = {
-    "first": DummyAgent("first", name="Inspir.ai"),
-    "second": DummyAgent("second", name="Inspir.ai"),
-    "third": DummyAgent("third", name="Inspir.ai"),
+    "first": DummyAgent(name="Inspir.ai"),
+    "second": DummyAgent(name="Inspir.ai"),
+    "third": DummyAgent(name="Inspir.ai"),
 }
 
 # template used to save player performance

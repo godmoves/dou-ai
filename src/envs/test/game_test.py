@@ -17,9 +17,9 @@ dummy_players = {
 }
 
 dummy_random_players = {
-    "first": DummyAgent("first", name="dummy_first"),
-    "second": DummyAgent("second", name="dummy_second"),
-    "third": DummyAgent("third", name="dummy_third"),
+    "first": DummyAgent("dummy_first"),
+    "second": DummyAgent("dummy_second"),
+    "third": DummyAgent("dummy_third"),
 
     "landlord": RandomAgent("Ours"),
     "landlord_up": RandomAgent("Ours"),
