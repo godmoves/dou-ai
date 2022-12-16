@@ -34,6 +34,7 @@ from envs.game_utils import RealCard2EnvCard
 from envs.game_utils import COLOR_ORDER
 from envs.move_detector import get_move_type
 from evaluations.local_agent import LocalAgent
+from evaluations.local_level_agent import LocalLevelAgent
 from evaluations.local_mask_agent import LocalMaskAgent
 from utils import logging_utils
 from server.server_utils import card_play_data_bucket_levels, card_play_hard_bucket
@@ -60,13 +61,13 @@ replay_dir = "/cephfs/HZ-AI/project/doudizhu/replays"
 config = OnlineConfig().config["config"]
 players = {
     "adp_cut": LocalAgent(config["adp_cut_model_path"]),
-    "adp_lv7": LocalAgent(config["adp_lv7_model_path"]),
-    "adp_lv6": LocalAgent(config["adp_lv6_model_path"]),
-    "adp_lv5": LocalAgent(config["adp_lv5_model_path"]),
-    "adp_lv4": LocalAgent(config["adp_lv4_model_path"]),
-    "adp_lv3": LocalAgent(config["adp_lv3_model_path"]),
-    "adp_lv2": LocalMaskAgent(config["adp_lv2_model_path"]),
-    "adp_lv1": LocalMaskAgent(config["adp_lv1_model_path"]),
+    "adp_lv7": LocalLevelAgent(level=7),
+    "adp_lv6": LocalLevelAgent(level=6),
+    "adp_lv5": LocalLevelAgent(level=5),
+    "adp_lv4": LocalLevelAgent(level=4),
+    "adp_lv3": LocalLevelAgent(level=3),
+    "adp_lv2": LocalLevelAgent(level=2),
+    "adp_lv1": LocalLevelAgent(level=1),
     "adp_lv0": LocalMaskAgent(config["adp_lv0_model_path"]),
     "adp": LocalAgent(config["adp_model_path"]),
     "adp_lv8": LocalAgent(config["wp_model_path"]),
