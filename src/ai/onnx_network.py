@@ -135,11 +135,9 @@ class Network(torch.nn.Module):
 
         # sample
         bid_dist = Categorical(logits=bid_logits)
-        if argmax:
-            assert outputs_b is None
-            bid = bid_logits.argmax()
-        else:
-            bid = outputs_b[const.bid][const.action] if outputs_b else bid_dist.sample()
+
+        bid = bid_logits.argmax()
+        
         outputs[const.bid].update({const.action: bid})
 
         # autoregressive play actions
@@ -156,11 +154,7 @@ class Network(torch.nn.Module):
 
             # sample
             action_dist = Categorical(logits=action_logits)
-            if argmax:
-                assert outputs_b is None
-                action = action_logits.argmax()
-            else:
-                action = outputs_b[action_name][const.action] if outputs_b else action_dist.sample()
+            action = action_logits.argmax()
             outputs[action_name].update({const.action: action})
 
             # update

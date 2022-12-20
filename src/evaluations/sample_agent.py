@@ -11,10 +11,13 @@ from ai.onnx_network import Network
 from envs.env import Observation
 from envs.env import SimObservation
 from tools.test_data_utils import *
+from evaluations.local_level_agent import LocalLevelAgent
 
 
-class SampleAgent(object):
+class SampleAgent(LocalLevelAgent):
     def __init__(self, ckpt_path=None, argmax=True):
+        self.level = 5
+        super().__init__(argmax=True, level=self.level)
         self.name = "Ours"
         self.argmax = argmax
 
@@ -29,6 +32,7 @@ class SampleAgent(object):
         checkpoint = os.path.join(ckpt_dir, ckpt_file)
         mtime = time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(os.path.getmtime(checkpoint)))
         print(f"loading checkpoint: {checkpoint} (last modified time: {mtime})")
+        self.test_onnx_data_path = f"test_onnx_data_{self.level}.json"
 
         network = Network()
         network.requires_grad_(False)
@@ -44,58 +48,34 @@ class SampleAgent(object):
         self.network = network.eval()
 
     def act(self, infoset):
-        test_onnx_data_path = "test_onnx_data.json"
-        dump_json_data(transforme_obs(infoset), test_onnx_data_path)
-        selected = []
-        while True:
-            action, value = self._forward(infoset, selected)
-            if infoset.is_bid_phase:
-                selected.append(action)
-                break
-            else:
-                num, card = action
-                if num == 0:
-                    break
-                selected += [card for _ in range(num)]
-                selected = sorted(selected)
-        dump_json_data(transforme_action_out(selected, value, infoset.is_bid_phase), test_onnx_data_path)
-        return selected, value
-
-    def _sim_env_get_legal_actions(self, infoset, selected):
-        if infoset.is_bid_phase:
-            return [a[0] for a in infoset.legal_actions]
+        sample_data = True
+        if sample_data:
+            self.save_data(transforme_obs(infoset, self.level))
+            selected = []
+            nn_input = self.get_net_input(infoset, selected)
+            self.save_data(transforme_input(nn_input))
+            selected, value = super().act(infoset)
+            self.save_data(transforme_action_out(selected, value, infoset.is_bid_phase))
+            return selected, value
         else:
-            results = set()
-            for action in infoset.legal_actions:
-                if action == selected:
-                    results.add((0, 3))
-                else:
-                    action_counter = Counter(action)
-                    selected_counter = Counter(selected)
-                    left_counter = {
-                        k: action_counter[k] - selected_counter[k]
-                        for k in set(list(action_counter.keys()) + list(selected_counter.keys()))
-                    }
-                    if all([v >= 0 for v in left_counter.values()]):
-                        for k, v in left_counter.items():
-                            if v > 0:
-                                results.add((v, k))
-            return list(results)
+            given_infoset_obs = parse_infoset()
+            selected = []
+            nn_input = self.get_net_input(given_infoset_obs, selected)
+            selected, value = super().act(given_infoset_obs)
+            return selected, value
+            
 
-    def _forward(self, infoset, selected):
-        legal_actions = self._sim_env_get_legal_actions(infoset, selected)
+    def get_net_input(self, infoset, selected):
+        legal_actions = self._sim_env_get_legal_actions(infoset, selected, infoset.legal_actions)
         sim_obs = SimObservation(selected=selected, legal_actions=legal_actions)
         obs = Observation(infoset=infoset, sim_obs=sim_obs)
         nn_input = obs2input(obs, {})
         agent_order = list(nn_input.keys())[0]
         nn_input = nn_input[agent_order]
-        nn_input = {k: torch.Tensor(v).unsqueeze(0) for k, v in nn_input.items()}
-        nn_output = self.network(nn_input, argmax=self.argmax)
-        nn_output = {agent_order: nn_output}
-        action, _ = output2action(obs, nn_output, {})
-        action, value = action
-        return action, value
-
+        return nn_input
+    
+    def save_data(self, data):
+        dump_json_data(data, self.test_onnx_data_path)
 
 if __name__ == '__main__':
     from envs.game import GameEnv
