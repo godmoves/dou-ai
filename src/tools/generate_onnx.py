@@ -1,6 +1,8 @@
 import os
 import torch
 import onnxruntime
+from onnx import load_model, save_model
+from onnxmltools.utils import float16_converter
 
 from configs import OnlineConfig
 from main.flow_model import FlowModel
@@ -48,7 +50,7 @@ class ONNXModel(FlowModel):
         return outputs
 
 
-if __name__ == "__main__":
+def export_onnx_model():
     config = OnlineConfig().config["config"]
     export_onnx_data = torch.load("/cephfs/HZ-AI/usr/hezhiqiang/dou-ai/obs.pkl", map_location=torch.device('cpu'))
     onnx_model = ONNXModel()
@@ -64,3 +66,19 @@ if __name__ == "__main__":
         observations_torch=export_onnx_data
     )
     print("output:", output)
+
+
+def convert_model():
+    float32_model_path = "adp_cut_model.onnx"
+    float32_model_filename = os.path.split(float32_model_path)[-1]
+    float32_model_rootpath = os.path.split(float32_model_path)[0]
+    float16_model_path = os.path.join(float32_model_rootpath, "float16_" + float32_model_filename)
+    onnx_model = load_model(float32_model_path)
+    trans_model = float16_converter.convert_float_to_float16(onnx_model,keep_io_types=True)
+    save_model(trans_model, float16_model_path)
+
+
+if __name__ == "__main__":
+    # export_onnx_model()
+    convert_model()
+    
