@@ -36,6 +36,21 @@ deck.extend([20, 30])
 
 lock = threading.Lock()
 
+# hard card
+agents = ["local_adp", "douzero_adp"]
+agent2players = {agent: agent_list.get_agent(agent) for agent in ["local_adp", "douzero_adp"]}
+card_play_hard_bucket = {i: [] for i in range(1, 2)}
+with open(OnlineConfig().config["data"]['card_play_hard_bucket'], "rb") as f:
+    card_play_hard_bucket = pickle.load(f)
+
+# winrate2card
+card_play_data_bucket = {i: [] for i in range(3, 10)}
+card_play_data_bucket_levels = {i: copy.deepcopy(card_play_data_bucket) for i in range(1, 8)}
+card_data_buffer_size = 100
+
+with open(OnlineConfig().config["data"]['card_play_data_bucket'], "rb") as f:
+    card_play_data_bucket_levels = pickle.load(f)
+
 def card_2_init_infoset(card_dict):
     # InfoSet
     info_set = InfoSet(player_position="first")
@@ -101,13 +116,6 @@ def obtain_deck_info(request_agent_level):
     return card_play_data, pre_winrate
 
 
-card_play_data_bucket = {i: [] for i in range(3, 10)}
-card_play_data_bucket_levels = {i: copy.deepcopy(card_play_data_bucket) for i in range(1, 8)}
-card_data_buffer_size = 100
-
-with open(OnlineConfig().config["data"]['card_play_data_bucket'], "rb") as f:
-    card_play_data_bucket_levels = pickle.load(f)
-
 def fill_card_bucket(request_winrate):
     lock.acquire()
     for level in range(1, 8):
@@ -137,28 +145,14 @@ def fill_card_bucket(request_winrate):
                 continue
     lock.release()
 
-# hard card
-
-agent2players = {}
-agents = ["local_adp", "douzero_adp"]
-for agent in agents:
-    agent2players[agent] = {pos: agent_list.get_agent(agent, pos) for pos in ["landlord", "landlord_up", "landlord_down"]}
-
-agent2players["dummy"] = {
-    position: agent_list.get_agent("dummy", position) for position in ["landlord", "landlord_up", "landlord_down"]
-}
 
 def simulate(card_play_data, agent2players):
     recoder = []
     for flag in (-1, 0):
-        # flag: | -1: agent[0] as landlord | 0: agent[1] as landlord |
         players = {
-            pos: agent2players[agents[flag + int(pos == "landlord")]][pos] for pos in ["landlord", "landlord_up", "landlord_down"]
+            order: agent2players[agents[flag + int(order == "second")]]
+            for order in ["first", "second", "third"]
         }
-        players.update({
-            order: agent2players["dummy"]["landlord"] for order in ["first", "second", "third"]
-        })
-        players["first"].set_action([3], 0)
 
         env = GameEnv(players)
         env.card_play_init(copy.deepcopy(card_play_data))
@@ -168,9 +162,6 @@ def simulate(card_play_data, agent2players):
         recoder.append(int(bool(flag + 1) ^ (env.winner == "landlord")))  # whether agent wins.
     return recoder
 
-card_play_hard_bucket = {i: [] for i in range(1, 2)}
-with open(OnlineConfig().config["data"]['card_play_hard_bucket'], "rb") as f:
-    card_play_hard_bucket = pickle.load(f)
 
 def fill_card_hard_bucket():
     lock.acquire()
