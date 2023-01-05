@@ -115,6 +115,7 @@ def savefile_to_db(conn, file):
     conn.execute(cmd_insert)
     conn.commit()
 
+    print("Save replay {}, player ID {} to database.".format(battle_id, player_id))
     return data
 
 
