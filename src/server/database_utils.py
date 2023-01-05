@@ -65,6 +65,9 @@ def savefile_to_db(conn, file):
     battle_id = data["battleId"]
     human_player = [p for p in data["playerInfo"] if p["agentInfo"]["name"] == "Human"]
     landlord_players = [p for p in data["playerInfo"] if p["role"] == "landlord"]
+    # Try to find human from bid players.
+    if len(human_player) == 0:
+        human_player = [p for p in data["bidPlayerInfo"] if p["agentInfo"]["name"] == "Human"]
     if len(human_player) > 0 and len(landlord_players) <= 1:
         human_player = human_player[0]
         player_id = human_player["id"]
@@ -72,7 +75,7 @@ def savefile_to_db(conn, file):
         elo = human_player["agentInfo"].get("elo", -1)
         coin = human_player["agentInfo"].get("coin", -1)
         order = human_player["index"]
-        position = {"landlord": 0, "peasant": 1}[human_player["role"]]
+        position = {"landlord": 0, "peasant": 1}.get([human_player["role"]], -1)
         if len(human_player) == 1:
             # pve games
             peasant_ai_player = [p for p in data["playerInfo"] if p["agentInfo"]["name"] != "Human" and p["role"] == "peasant"]
