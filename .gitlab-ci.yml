@@ -1,5 +1,6 @@
 stages:
   - Build Docker Image
+  - Build DB Docker Image
   - Start Experiment
   - Stop Experiment
 
@@ -12,6 +13,7 @@ variables:
   CUR_DIR: $CI_PROJECT_DIR
   TOOLS_BASE_DIR_NAME: "ai-alg-exp-ci-tools"
   TOOLS_DIR: "/cephfs/infra/alg/${TOOLS_BASE_DIR_NAME}"
+  BUILD_PROJECT: "."
 
 build-dev-docker-image:
   stage: Build Docker Image
@@ -34,6 +36,32 @@ build-aliyun-docker-image:
     - python infra/online_deploy_utils.py -m generate -q $CI_COMMIT_SHA
     - source dou_env
     - DOCKER_IMAGE=${PROD_DOCKER_REGISTRY}${CI_PROJECT_NAME}_${CURRENT_TIMESTAMP}_${VERSION}_${CI_COMMIT_SHA:0:8}
+    - echo "export DOCKER_IMAGE=${DOCKER_IMAGE}" > IMAGE
+    - docker build -t ${DOCKER_IMAGE} .
+    - docker push ${DOCKER_IMAGE}
+    - curl $WEBHOOK -H 'Content-Type:application/json' -d "{\"CI_RESULT\":\"构建成功\",\"GITLAB_USER_NAME \":\"$GITLAB_USER_NAME\",\"CI_PROJECT_NAME\":\"$CI_PROJECT_NAME\",\"CI_COMMIT_SHA\":\"$CI_COMMIT_SHA\",\"CI_COMMIT_REF_NAME\":\"$CI_COMMIT_REF_NAME\",\"CI_REPOSITORY_URL\":\"$CI_PROJECT_URL$PIPELINES$CI_PIPELINE_ID\", \"GITLAB_USER_LOGIN\":\"$GITLAB_USER_LOGIN\", \"DOCKER_IMAGE_URL\":\"$DOCKER_IMAGE\"}"
+  when: manual
+
+build-dev-db-docker-image:
+  stage: Build DB Docker Image
+  script:
+    - cp $BUILD_PROJECT/script/db/Dockerfile $BUILD_PROJECT/    
+    - export CURRENT_TIMESTAMP=`date +%Y%m%d`
+    - DOCKER_IMAGE=${DOCKER_REGISTRY}${CURRENT_TIMESTAMP}_db_${CI_COMMIT_SHA:0:8}
+    - echo "export DOCKER_IMAGE=${DOCKER_IMAGE}" > IMAGE
+    - docker build -t ${DOCKER_IMAGE} .
+    - docker push ${DOCKER_IMAGE}
+    - curl $WEBHOOK -H 'Content-Type:application/json' -d "{\"CI_RESULT\":\"构建成功\",\"GITLAB_USER_NAME \":\"$GITLAB_USER_NAME\",\"CI_PROJECT_NAME\":\"$CI_PROJECT_NAME\",\"CI_COMMIT_SHA\":\"$CI_COMMIT_SHA\",\"CI_COMMIT_REF_NAME\":\"$CI_COMMIT_REF_NAME\",\"CI_REPOSITORY_URL\":\"$CI_PROJECT_URL$PIPELINES$CI_PIPELINE_ID\", \"GITLAB_USER_LOGIN\":\"$GITLAB_USER_LOGIN\", \"DOCKER_IMAGE_URL\":\"$DOCKER_IMAGE\"}"
+  when: manual
+
+
+build-aliyun-db-docker-image:
+  stage: Build DB Docker Image
+  script:
+    - cp $BUILD_PROJECT/script/db/Dockerfile $BUILD_PROJECT/   
+    - docker login --username=${DOCKER_PROD_USERNAME} ${PROD_DOCKER_BASE_REGISTRY} --password=${DOCKER_PROD_PASSWORD}
+    - export CURRENT_TIMESTAMP=`date +%Y%m%d`
+    - DOCKER_IMAGE=${PROD_DOCKER_REGISTRY}${CI_PROJECT_NAME}_${CURRENT_TIMESTAMP}_db_${CI_COMMIT_SHA:0:8}
     - echo "export DOCKER_IMAGE=${DOCKER_IMAGE}" > IMAGE
     - docker build -t ${DOCKER_IMAGE} .
     - docker push ${DOCKER_IMAGE}
